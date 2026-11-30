@@ -1,7 +1,7 @@
 // Ticket page: /t/CODE. Shows the QR once the payment is verified, and keeps
 // checking while the receipt is in review.
 import QRCode from 'qrcode';
-import { SPONSORS_URL } from '../lib/site';
+import { SPONSORS_SHORT, SPONSORS_URL } from '../lib/site';
 import { reasonText } from '../lib/reasons';
 import { getTicket, rememberTicket, type SeatTicket, type Ticket } from './api';
 import { formatDate, formatDateTime, formatTime, lang, t } from './lang';
@@ -30,7 +30,8 @@ const baseTitle = document.title;
 function view(name: string) {
   document.querySelectorAll<HTMLElement>('[data-view]').forEach((v) => (v.hidden = v.dataset.view !== name));
   $('#tk-actions').hidden = name !== 'verified';
-  $('#offers').hidden = name !== 'verified';
+  // The sponsors link shows in every state: after booking, while waiting, and on the ticket.
+  $('#offers').hidden = name === 'loading';
 }
 
 function fill(field: string, value: string) {
@@ -60,6 +61,7 @@ async function render(tk: Ticket) {
     }
   }
   fillReasons(tk.reasons);
+  document.querySelectorAll<HTMLAnchorElement>('[data-sponsors]').forEach((a) => (a.href = tk.sponsors_url || SPONSORS_URL));
 
   const prevStatus = lastStatus;
   lastStatus = tk.status;
@@ -72,7 +74,6 @@ async function render(tk: Ticket) {
     (document.querySelector('[data-f="approved"]') as HTMLElement).hidden = !justApproved;
     if (justApproved) announce(t('تم قبول حجزك! تذكرتك جاهزة.', 'Your booking was approved! Your ticket is ready.'));
     await showSeat(tk);
-    $<HTMLAnchorElement>('#offers').href = tk.sponsors_url || SPONSORS_URL;
     setupCalendar(tk);
     const allIn = seatsOf(tk).length ? seatsOf(tk).every((x) => x.checked_in_at) : !!tk.checked_in_at;
     if (!allIn) poll = window.setTimeout(load, 60_000); // reflect the gate check-in
@@ -214,6 +215,7 @@ function setupCalendar(tk: Ticket) {
 // the stub on the right becomes the admission part: the seat's QR, its seat and the holder.
 const ART = '/img/journey/ticket-art-kahk.jpg';
 const ART_W = 1925, ART_H = 817;
+const STRIP_H = 78; // the sponsors line printed under the artwork
 let artImg: Promise<HTMLImageElement> | null = null;
 const loadArt = () => (artImg ??= new Promise((resolve, reject) => {
   const im = new Image();
@@ -231,10 +233,38 @@ async function drawTicket(tk: Ticket, seat: SeatTicket | null): Promise<HTMLCanv
   await document.fonts.ready;
   const art = await loadArt();
   const c = document.createElement('canvas');
-  c.width = ART_W; c.height = ART_H;
+  c.width = ART_W; c.height = ART_H + STRIP_H;
   const g = c.getContext('2d')!;
   g.drawImage(art, 0, 0, ART_W, ART_H);
   const ar = lang() === 'ar';
+
+  // Under the ticket: where to find the sponsors and their offers.
+  const strip = g.createLinearGradient(0, ART_H, 0, ART_H + STRIP_H);
+  strip.addColorStop(0, '#0a1442'); strip.addColorStop(1, '#13246a');
+  g.fillStyle = strip; g.fillRect(0, ART_H, ART_W, STRIP_H);
+  const line = g.createLinearGradient(0, 0, ART_W, 0);
+  line.addColorStop(0, '#a8792a'); line.addColorStop(0.5, '#fff1c2'); line.addColorStop(1, '#a8792a');
+  g.fillStyle = line; g.fillRect(0, ART_H, ART_W, 4);
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  const label = t('رعاة وعروض عيد الـ74', 'Our sponsors & their offers');
+  g.font = '700 32px "Cairo Variable", Cairo, sans-serif';
+  const lw = g.measureText(label).width;
+  g.font = '700 32px ui-monospace, Menlo, Consolas, monospace';
+  const uw = g.measureText(SPONSORS_SHORT).width;
+  const gap = 36, total = lw + gap + uw, mid = ART_H + 2 + STRIP_H / 2;
+  // Arabic reads right to left: label on the right, link on the left.
+  const labelX = ar ? ART_W / 2 + total / 2 - lw / 2 : ART_W / 2 - total / 2 + lw / 2;
+  const urlX = ar ? ART_W / 2 - total / 2 + uw / 2 : ART_W / 2 + total / 2 - uw / 2;
+  g.direction = ar ? 'rtl' : 'ltr';
+  g.font = '700 32px "Cairo Variable", Cairo, sans-serif';
+  g.fillStyle = '#f2d27e';
+  g.fillText(label, labelX, mid);
+  g.direction = 'ltr';
+  g.font = '700 32px ui-monospace, Menlo, Consolas, monospace';
+  g.fillStyle = '#ffffff';
+  g.fillText(SPONSORS_SHORT, urlX, mid);
+  g.textBaseline = 'alphabetic';
   const cx = 1732; // centre of the stub
 
   // Admission panel over the stub's small medallion.
@@ -304,7 +334,7 @@ async function savePdf() {
     const { jsPDF } = await import('jspdf');
     const seats = seatsOf(current);
     const pages = seats.length ? seats : [null];
-    const pageW = 210, pageH = Math.round((210 * ART_H / ART_W) * 10) / 10; // ticket-sized, 210 × 89 mm
+    const pageW = 210, pageH = Math.round((210 * (ART_H + STRIP_H) / ART_W) * 10) / 10; // ticket-sized, 210 × ~98 mm
     const pdf = new jsPDF({ unit: 'mm', format: [pageW, pageH], orientation: 'landscape', compress: true });
     for (let i = 0; i < pages.length; i++) {
       if (i) pdf.addPage([pageW, pageH], 'landscape');

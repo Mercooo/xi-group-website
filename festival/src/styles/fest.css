@@ -384,6 +384,16 @@ html[dir='rtl'] .input[dir='ltr'] { text-align: right; }
 .offer-card strong { display: block; font-weight: 700; font-size: 1.0625rem; line-height: 1.4; }
 .offer-card span { font-size: 0.875rem; }
 .offer-card svg { flex-shrink: 0; }
+.offer-card > span > span { display: block; }
+.offer-card__url { margin-top: 4px; font: 700 0.875rem ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.01em; opacity: 0.85; text-align: start; }
+/* The sponsors link under the QR and on the waiting screen. */
+.sp-link { display: inline-flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 16px; border-radius: 14px; background: #fbf5e6; box-shadow: inset 0 0 0 1.5px #d8bd7c; color: var(--night); text-decoration: none; line-height: 1.4; max-width: 100%; }
+.sp-link:hover { background: #f4e7c4; color: var(--night); }
+.sp-link svg { flex-shrink: 0; color: #a8792a; }
+.sp-link > span { display: grid; gap: 2px; min-width: 0; font-weight: 700; font-size: 0.9375rem; text-align: start; }
+.sp-link__url { font: 700 0.8125rem ui-monospace, Menlo, Consolas, monospace; color: #7a5a1c; overflow-wrap: anywhere; }
+.sp-link--wide { display: flex; margin: 16px 0 0; }
+.sp-link--wide strong { font-weight: 700; }
 .state { text-align: center; display: grid; gap: 14px; justify-items: center; padding: 32px 22px; }
 .state h1, .state h2 { font-family: var(--display); font-size: 1.5rem; color: var(--ink); }
 .state p { color: var(--muted); }
@@ -516,3 +526,4 @@ html[dir='rtl'] .input[dir='ltr'] { text-align: right; }
 .tk-seat { font: 800 clamp(1.5rem, 6vw, 2rem)/1.2 var(--display); color: var(--ink); background: linear-gradient(180deg, #f7ecd0, #ecd9a6); border-radius: 14px; padding: 8px 20px; }
 .review__seats { background: var(--cream); border: 1px solid var(--cream-line); border-radius: 12px; padding: 10px 14px; font-size: 0.9375rem; }
 .seat-legend .seat[data-state='held'] { box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.6); }
+.state .sp-link--wide { margin: 0; width: 100%; }

@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import T from '../components/T.astro';
 import Icon from '../components/Icon.astro';
-import { SPONSORS_URL } from '../lib/site';
+import { SPONSORS_SHORT, SPONSORS_URL } from '../lib/site';
 ---
 <Base title="تذكرتي · عيد الـ74 للمجموعة الحادية عشر" noindex bodyClass="tk-page">
   <div class="tk-wrap">
@@ -37,6 +37,7 @@ import { SPONSORS_URL } from '../lib/site';
             <canvas id="qr" width="260" height="260" role="img" aria-label="QR"></canvas>
             <div class="stamp" id="used-stamp" hidden><span><T ar="تم الدخول" en="Checked in" /></span></div>
           </div>
+          <a class="sp-link" href={SPONSORS_URL} data-sponsors><Icon name="gift" size={18} /><span><T ar="رعاة وعروض عيد الـ74" en="Our sponsors & their offers" /><span class="sp-link__url" dir="ltr">{SPONSORS_SHORT}</span></span></a>
           <p class="tk-name" data-f="name"></p>
           <p class="tk-code" data-f="code"></p>
           <p class="fine" id="tk-howto"><T ar="قدّم رمز QR على البوابة. التذكرة تُستخدم مرة واحدة فقط، فلا تشاركها." en="Show this QR at the gate. It works once only, so don’t share it." /></p>
@@ -67,6 +68,7 @@ import { SPONSORS_URL } from '../lib/site';
           <Icon name="alert" size={18} />
           <span><T ar="هذه ليست تذكرة دخول بعد. لا يمكنك الدخول بها حتى يوافق المنظمون على التحويل وتظهر لك تذكرة برمز QR." en="This is not an entry ticket yet. It won’t get you in until the organisers approve your transfer and a QR ticket appears here." /></span>
         </div>
+        <a class="sp-link sp-link--wide" href={SPONSORS_URL} data-sponsors><Icon name="gift" size={20} /><span><strong><T ar="وأنت في انتظار تذكرتك: تعرّف على رعاة الاحتفال" en="While you wait: meet the festival’s sponsors" /></strong><span class="sp-link__url" dir="ltr">{SPONSORS_SHORT}</span></span></a>
         <div class="review__why" data-f="why" hidden>
           <p class="review__why-title"><T ar="لماذا يحتاج إيصالك إلى مراجعة؟" en="Why does your receipt need a review?" /></p>
           <ul class="reasons reasons--warn" data-f="reasons"></ul>
@@ -115,9 +117,9 @@ import { SPONSORS_URL } from '../lib/site';
       <a class="btn btn--ghost btn--wide" id="cal" href="#" download="xi-74.ics" hidden style="color:#fff"><Icon name="calendar" size={18} /><T ar="أضف إلى التقويم" en="Add to calendar" /></a>
     </div>
 
-    <a class="offer-card" id="offers" href={SPONSORS_URL} hidden>
+    <a class="offer-card" id="offers" href={SPONSORS_URL} data-sponsors>
       <Icon name="gift" size={30} />
-      <span><strong><T ar="عروض حصرية لحاملي التذاكر" en="Offers for ticket holders" /></strong><span><T ar="اكتشف عروض رعاة الاحتفال وشركائه" en="See what the festival’s sponsors are offering" /></span></span>
+      <span><strong><T ar="رعاة عيد الـ74 وعروضهم" en="The 74th’s sponsors and their offers" /></strong><span><T ar="تعرّف على رعاة الاحتفال وإعلاناتهم وعروضهم لأسر المجموعة" en="Meet the festival’s sponsors, their ads and their offers for the group’s families" /></span><span class="offer-card__url" dir="ltr">{SPONSORS_SHORT}</span></span>
       <Icon name="arrow-next" size={20} />
     </a>
   </div>

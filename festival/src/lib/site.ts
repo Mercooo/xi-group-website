@@ -4,6 +4,8 @@
 export const API = 'https://ckuiiqfdlvtcfleglqce.supabase.co/functions/v1';
 export const XI_SITE = 'https://xi-group-website.vercel.app';
 export const SPONSORS_URL = `${XI_SITE}/sponsors`;
+// The short form printed under every QR (xi74.vercel.app/sponsors redirects to SPONSORS_URL).
+export const SPONSORS_SHORT = 'xi74.vercel.app/sponsors';
 export const FACEBOOK = 'https://www.facebook.com/XI.SGWEN';
 export const INSTAGRAM = 'https://www.instagram.com/sgwen_11thgroup/';
 export const FOUNDED = 1952;
