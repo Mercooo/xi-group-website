@@ -11,7 +11,7 @@ interface Pkg { tier: string; name: string; price: number | string | null; benef
 interface AdImage { src: string; w: number; h: number }
 interface Ad {
   name: string; kind?: string; images: AdImage[]; about?: string; address?: string[]; hours?: string;
-  phones?: string[]; telegram?: string; instagram?: string; facebook?: string; email?: string; badge?: string;
+  phones?: string[]; telegram?: string; website?: string; instagram?: string; facebook?: string; email?: string; badge?: string;
   feature?: boolean; lead?: string; body?: string; list?: string[]; gift?: string; code?: string;
   whatsapp?: string; whatsappText?: string; link?: string;
 }
@@ -228,6 +228,7 @@ const fmtDate = (iso: string) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { da
                     {a.instagram && <a class="ad-btn" href={a.instagram} target="_blank" rel="noopener"><Icon name="instagram" size={16} /> إنستجرام</a>}
                     {a.facebook && <a class="ad-btn" href={a.facebook} target="_blank" rel="noopener"><Icon name="facebook" size={16} /> فيسبوك</a>}
                     {a.email && <a class="ad-btn" href={`mailto:${a.email}`}><Icon name="mail" size={16} /> بريد إلكتروني</a>}
+                    {a.website && <a class="ad-btn" href={a.website} target="_blank" rel="noopener"><Icon name="store" size={16} /> المتجر الإلكتروني</a>}
                   </div>
                 </div>
               </li>

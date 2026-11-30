@@ -94,7 +94,9 @@
       "name": "Aile Silver Jewellery",
       "kind": "الشيف أندرو عادل وأسرته",
       "images": [{ "src": "/ads/aile.webp", "w": 599, "h": 420 }],
-      "about": "مشغولات فضية مصنوعة بحب، وتُلبس بفخر."
+      "about": "مشغولات فضية مصنوعة بحب، وتُلبس بفخر.",
+      "instagram": "https://www.instagram.com/ailejewlery/",
+      "website": "https://ailejewlery.com"
     },
     {
       "name": "Treat للعلاج الطبيعي المنزلي",
