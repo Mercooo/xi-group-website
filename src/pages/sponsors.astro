@@ -87,8 +87,9 @@ const fmtDate = (iso: string) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { da
     .ads-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(201 169 97 / 0.5); color: #f3e3b3; font-size: 0.9375rem; font-weight: 600; }
     @media (max-width: 640px) { .ads-intro__in { grid-template-columns: 1fr; justify-items: center; text-align: center; } .ads-intro p { margin-inline: auto; } .ads-intro__meta { justify-content: center; } .ads-intro__eyebrow::before { display: none; } }
 
+    .ads-desk { overflow-x: clip; }
     .ads-desk { background: #f3efe6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='2' cy='2' r='1' fill='%23d9d1bf'/%3E%3C/svg%3E"); padding-block: clamp(44px, 7vw, 76px); }
-    .ads-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 44px 26px; }
+    .ads-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 44px 26px; min-width: 0; }
     .ad { position: relative; display: flex; flex-direction: column; background: #fffdf8; border-radius: 18px; box-shadow: 0 1px 0 #e6dfcf, 0 14px 34px -18px rgb(12 44 58 / 0.35); transition: transform 0.25s ease, box-shadow 0.25s ease; }
     .ad:hover { transform: translateY(-4px); box-shadow: 0 1px 0 #e6dfcf, 0 24px 44px -20px rgb(12 44 58 / 0.45); }
     /* spiral binding along the top edge, like the printed booklet */
@@ -121,31 +122,28 @@ const fmtDate = (iso: string) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { da
     .ad-btn--wa:hover { background: #168a47; color: #fff; }
     .ad-btn .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 
-    .ad--feature { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); background: linear-gradient(150deg, #0b1d3a, #12305a); color: #fff; overflow: visible; }
-    .ad--feature .ad__no { color: #e8d7a8; }
-    .ad--feature .ad__side { padding: 0 0 22px; display: flex; flex-direction: column; }
-    .ad--feature .ad__ribbon { background: #fffdf8; border-radius: 12px; padding: 4px 10px; mix-blend-mode: normal; }
-    .ad--feature .ad__media { flex: 1; aspect-ratio: 3 / 4; margin-inline: 22px; box-shadow: 0 0 0 3px #c9a961; }
-    .ad--feature .ad__media img:not(.ad__bg) { object-fit: cover; }
-    .ad--feature .ad__body { padding: clamp(22px, 4vw, 40px); gap: 14px; }
-    .ad--feature .ad__kind { color: #e8d7a8; }
-    .ad--feature h3 { color: #fff; font-size: clamp(1.4rem, 3vw, 1.9rem); }
-    .ad__lead { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(1.2rem, 2.6vw, 1.5rem); color: #f3e3b3; line-height: 1.5; }
-    .ad--feature .ad__about { color: rgb(255 255 255 / 0.84); }
-    .ad__list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-    .ad__list li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; line-height: 1.65; color: rgb(255 255 255 / 0.9); }
-    .ad__list svg { color: #c9a961; margin-top: 3px; }
-    .gift { display: grid; gap: 10px; padding: 16px 18px; border-radius: 14px; background: rgb(201 169 97 / 0.12); box-shadow: inset 0 0 0 1.5px rgb(201 169 97 / 0.55); }
+    .ads-grid > li { min-width: 0; }
+    .ad--feature { grid-column: 1 / -1; box-shadow: 0 0 0 2px #c9a961, 0 18px 40px -20px rgb(12 44 58 / 0.45); }
+    .ad--feature:hover { transform: none; }
+    .feat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 8px clamp(18px, 3.5vw, 36px) clamp(20px, 3.5vw, 34px); min-width: 0; }
+    @media (min-width: 860px) { .feat { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; } }
+    .feat__main, .feat__side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .feat__who { display: flex; align-items: center; gap: 16px; min-width: 0; }
+    .feat__photo { flex: none; width: clamp(84px, 22vw, 116px); height: clamp(84px, 22vw, 116px); border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px #fffdf8, 0 0 0 5px #c9a961, 0 10px 24px -10px rgb(12 44 58 / 0.5); }
+    .feat__photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
+    .feat__name { min-width: 0; display: grid; gap: 4px; }
+    .feat__name h3 { font-size: clamp(1.25rem, 3.2vw, 1.6rem); line-height: 1.35; }
+    .feat__lead { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(1.15rem, 2.6vw, 1.4rem); color: var(--ink); line-height: 1.55; }
+    .feat__h { margin: 0; font-weight: 800; color: #9a7b3c; }
+    .feat__list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .feat__list li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; line-height: 1.65; }
+    .feat__list svg { color: #4fae3a; margin-top: 3px; }
+    .gift { display: grid; gap: 10px; padding: 16px 18px; border-radius: 14px; background: linear-gradient(150deg, #0b1d3a, #12305a); color: #fff; }
     .gift p { margin: 0; color: #f3e3b3; font-weight: 600; line-height: 1.7; }
     .gift__code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .gift__code code { padding: 6px 16px; border: 2px dashed #c9a961; border-radius: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.18em; color: #fff; direction: ltr; }
     .gift__copy { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px; border: 0; border-radius: 10px; background: #c9a961; color: #0b1d3a; font: inherit; font-weight: 700; cursor: pointer; }
     .gift__copy:hover { background: #e8d7a8; }
-    .ad--feature .ad-btn { background: rgb(255 255 255 / 0.1); color: #fff; }
-    .ad--feature .ad-btn:hover { background: #fff; color: #0b1d3a; }
-    .ad--feature .ad-btn--wa { background: #1faa59; }
-    .ad--feature .ad-btn--wa:hover { background: #168a47; color: #fff; }
-    @media (max-width: 760px) { .ad--feature { grid-template-columns: 1fr; } .ad--feature .ad__media { aspect-ratio: 4 / 5; flex: none; } .ad--feature .ad__side { padding-bottom: 0; } }
     .ads-foot { margin: 36px auto 0; text-align: center; color: var(--muted); max-width: 60ch; }
     @media (prefers-reduced-motion: reduce) { .ad, .ad__zoom { transition: none; } .ad:hover { transform: none; } }
   </style>
@@ -236,36 +234,44 @@ const fmtDate = (iso: string) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { da
             {featureAds.map((a) => (
               <li class="ad ad--feature" id={`ad-${no(a)}`}>
                 <span class="ad__no">{no(a)}</span>
-                <div class="ad__side">
-                  <img class="ad__ribbon" src="/ads/ribbon.webp" width="554" height="183" alt="" loading="lazy" />
-                  <a class="ad__media" href={a.images[0].src} data-zoom aria-label={`تكبير صورة ${a.name}`}>
-                    <img class="ad__bg" src={a.images[0].src} alt="" aria-hidden="true" loading="lazy" />
-                    <img src={a.images[0].src} width={a.images[0].w} height={a.images[0].h} alt={a.kind ?? a.name} loading="lazy" />
-                  </a>
-                </div>
-                <div class="ad__body">
-                  {a.kind && <p class="ad__kind">{a.kind}</p>}
-                  <h3>{a.name}</h3>
-                  {a.lead && <p class="ad__lead">{a.lead}</p>}
-                  {a.body && <p class="ad__about">{a.body}</p>}
-                  {a.list && (
-                    <ul class="ad__list" role="list">
-                      {a.list.map((x) => <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg><span>{x}</span></li>)}
-                    </ul>
-                  )}
-                  {a.code && (
-                    <div class="gift">
-                      {a.gift && <p>⚜️ {a.gift}</p>}
-                      <div class="gift__code">
-                        <code>{a.code}</code>
-                        <button class="gift__copy" type="button" data-copy={a.code}><Icon name="copy" size={16} /> <span>نسخ الكود</span></button>
+                <img class="ad__ribbon" src="/ads/ribbon.webp" width="554" height="183" alt="" loading="lazy" />
+                <div class="feat">
+                  <div class="feat__main">
+                    <div class="feat__who">
+                      <a class="feat__photo" href={a.images[0].src} data-zoom aria-label={`تكبير صورة ${a.kind ?? a.name}`}>
+                        <img src={a.images[0].src} width={a.images[0].w} height={a.images[0].h} alt={a.kind ?? a.name} loading="lazy" />
+                      </a>
+                      <div class="feat__name">
+                        <h3>{a.name}</h3>
+                        {a.kind && <p class="ad__kind">{a.kind}</p>}
                       </div>
                     </div>
-                  )}
-                  <div class="ad__actions">
-                    {a.whatsapp && <a class="ad-btn ad-btn--wa" href={wa(a.whatsapp, a.whatsappText)} target="_blank" rel="noopener"><Icon name="whatsapp" size={17} /> احجز على واتساب <span class="num">{a.whatsapp}</span></a>}
-                    {a.phones?.map((n) => <a class="ad-btn" href={tel(n)}><Icon name="phone" size={16} /><span class="num">{n}</span></a>)}
-                    {a.link && <a class="ad-btn" href={a.link} target="_blank" rel="noopener"><Icon name="link" size={16} /> بطاقة التواصل</a>}
+                    {a.lead && <p class="feat__lead">{a.lead}</p>}
+                    {a.body && <p class="ad__about">{a.body}</p>}
+                  </div>
+                  <div class="feat__side">
+                    {a.list && (
+                      <>
+                        <p class="feat__h">بنستقبل في بيتك</p>
+                        <ul class="feat__list" role="list">
+                          {a.list.map((x) => <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg><span>{x}</span></li>)}
+                        </ul>
+                      </>
+                    )}
+                    {a.code && (
+                      <div class="gift">
+                        {a.gift && <p>⚜️ {a.gift}</p>}
+                        <div class="gift__code">
+                          <code>{a.code}</code>
+                          <button class="gift__copy" type="button" data-copy={a.code}><Icon name="copy" size={16} /> <span>نسخ الكود</span></button>
+                        </div>
+                      </div>
+                    )}
+                    <div class="ad__actions">
+                      {a.whatsapp && <a class="ad-btn ad-btn--wa" href={wa(a.whatsapp, a.whatsappText)} target="_blank" rel="noopener"><Icon name="whatsapp" size={17} /> احجز على واتساب <span class="num">{a.whatsapp}</span></a>}
+                      {a.phones?.map((n) => <a class="ad-btn" href={tel(n)}><Icon name="phone" size={16} /><span class="num">{n}</span></a>)}
+                      {a.link && <a class="ad-btn" href={a.link} target="_blank" rel="noopener"><Icon name="link" size={16} /> بطاقة التواصل</a>}
+                    </div>
                   </div>
                 </div>
               </li>
