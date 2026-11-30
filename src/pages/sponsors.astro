@@ -1,6 +1,8 @@
 ---
-// Sponsors & offers for the 74th anniversary festival. Everything shown here comes
-// from src/data/sponsors.json, so adding a sponsor or an offer is a data edit.
+// Sponsors of the 74th anniversary festival, set out like the evening's printed
+// programme: the sponsors take a bow on stage, their offers follow as ticket stubs,
+// then their ads at their real shape. Everything comes from src/data/sponsors.json.
+import '@fontsource/aref-ruqaa/arabic-700.css';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import data from '../data/sponsors.json';
@@ -9,7 +11,7 @@ interface Sponsor { name: string; tier: string; logo?: string; url?: string; abo
 interface Offer { sponsor: string; title: string; details?: string; code?: string; until?: string; url?: string }
 interface AdImage { src: string; w: number; h: number }
 interface Ad {
-  name: string; kind?: string; images: AdImage[]; about?: string; address?: string[]; hours?: string;
+  name: string; kind?: string; cat?: string; images: AdImage[]; about?: string; address?: string[]; hours?: string;
   phones?: string[]; telegram?: string; website?: string; instagram?: string; facebook?: string; email?: string; badge?: string; offer?: string;
   feature?: boolean; lead?: string; body?: string; list?: string[]; gift?: string; code?: string;
   whatsapp?: string; whatsappText?: string; link?: string;
@@ -19,331 +21,396 @@ const tiers = data.tiers;
 const sponsors = data.sponsors as Sponsor[];
 const offers = (data.offers as Offer[]).filter((o) => !o.until || o.until >= new Date().toISOString().slice(0, 10));
 const ads = (data.ads ?? []) as Ad[];
+const cats = (data.adCats ?? []) as { key: string; name: string }[];
+const usedCats = cats.filter((c) => ads.some((a) => a.cat === c.key));
 const plainAds = ads.filter((a) => !a.feature);
 const featureAds = ads.filter((a) => a.feature);
-const no = (a: Ad) => String(ads.indexOf(a) + 1).padStart(2, '0');
+const slug = (a: Ad) => `ad-${ads.indexOf(a) + 1}`;
 const adOffers = ads.filter((a) => a.offer);
 const contactUrl = data.contact.whatsapp ? `https://wa.me/${data.contact.whatsapp.replace(/\D/g, '').replace(/^0/, '20')}` : data.contact.messenger;
 // Egyptian numbers are written locally (01…, 02…); links need the +20 form.
 const tel = (n: string) => `tel:+20${n.replace(/\D/g, '').replace(/^0/, '')}`;
 const wa = (n: string, text?: string) => `https://wa.me/20${n.replace(/\D/g, '').replace(/^0/, '')}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 const fmtDate = (iso: string) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+const offerCount = adOffers.length + offers.length;
+const offerLabel = offerCount === 1 ? 'عرض لأسر المجموعة' : offerCount === 2 ? 'عرضان لأسر المجموعة' : `${offerCount} عروض لأسر المجموعة`;
 ---
 <Base title="رعاة عيد الـ74" description="رعاة عيد الـ74 للمجموعة الحادية عشر: أصدقاء المجموعة وأسرها وقادتها الذين دعموا الاحتفال، إعلاناتهم وعروضهم لأسر المجموعة.">
   <style>
-    .sp-hero { background: var(--ink); color: #fff; position: relative; overflow: hidden; }
-    .sp-hero::after { content: ''; position: absolute; inset: auto 0 0; height: 8px; background: linear-gradient(90deg, #f47b20 0 25%, #f2c230 25% 50%, #4fae3a 50% 75%, #c8322f 75%); }
-    .sp-hero__in { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; padding-block: clamp(40px, 7vw, 80px); }
-    .sp-hero h1 { color: #fff; font-family: var(--display); font-size: clamp(2rem, 5.5vw, 3.4rem); line-height: 1.25; }
-    .sp-hero p { margin: 12px 0 22px; color: rgb(255 255 255 / 0.8); max-width: 56ch; font-size: 1.125rem; }
-    .sp-74 { font-weight: 800; font-family: var(--display); font-size: clamp(5rem, 16vw, 10rem); line-height: 0.85; color: #c9a961; direction: ltr; }
-    @media (max-width: 640px) { .sp-hero__in { grid-template-columns: 1fr; } .sp-74 { order: -1; } }
-    .btn--gold { background: #c9a961; color: var(--ink); }
-    .btn--gold:hover { background: #e8d7a8; color: var(--ink); }
-    .btn--light { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.7); }
-    .btn--light:hover { background: #fff; color: var(--ink); }
-    .sp-eyebrow { display: inline-block; color: #e8d7a8; font-weight: 700; margin-bottom: 6px; }
-    .thanks { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-bottom: clamp(28px, 5vw, 44px); }
-    .thanks__label { color: #c9a961; font-weight: 800; font-family: var(--display); }
-    .thanks__list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-    .thanks__list a { display: inline-block; padding: 6px 14px; border-radius: 999px; background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22); color: #fff; font-size: 0.9375rem; font-weight: 600; text-decoration: none; transition: background 0.2s, color 0.2s; }
-    .thanks__list a:hover { background: #c9a961; color: var(--ink); }
-    .ad { scroll-margin-top: 96px; }
-    .offer a { justify-self: start; }
-    .closing { text-align: center; padding: clamp(28px, 5vw, 44px) 20px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
-    .closing__big { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(1.25rem, 3vw, 1.7rem); color: var(--ink); line-height: 1.6; }
-    .closing__small { margin: 10px 0 0; color: var(--muted); }
-    .sp { padding-block: clamp(40px, 7vw, 72px); }
-    .sp + .sp { padding-top: 0; }
-    .sp-head { margin-bottom: 24px; max-width: 62ch; }
-    .sp-head h2 { font-family: var(--display); font-size: clamp(1.6rem, 3.6vw, 2.2rem); }
-    .sp-head p { margin: 8px 0 0; color: var(--muted); }
-    .offers { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
-    .offer { position: relative; display: grid; gap: 8px; padding: 22px 20px 20px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
-    .offer::before { content: ''; position: absolute; inset-inline-start: 0; inset-block: 18px; width: 5px; border-radius: 0 4px 4px 0; background: #c9a961; }
-    .offer__by { font-size: 0.875rem; font-weight: 600; color: var(--muted); }
-    .offer h3 { font-size: 1.25rem; line-height: 1.4; }
-    .offer p { margin: 0; color: var(--muted); }
-    .offer__code { justify-self: start; padding: 4px 12px; border: 2px dashed #c9a961; border-radius: 8px; font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.12em; direction: ltr; }
-    .offer__until { font-size: 0.8125rem; color: var(--muted); }
+    .spx {
+      --night: #0b1640;
+      --velvet: #8e1b26;
+      --velvet-dark: #5e0f18;
+      --velvet-light: #b3262f;
+      --gilt: #d8b15a;
+      --gilt-light: #f3dfa2;
+      --gilt-deep: #8a6a24;
+      --ruqaa: 'Aref Ruqaa', var(--display);
+    }
+
+    /* ---------- The stage ---------- */
+    .stage { position: relative; overflow: hidden; isolation: isolate; color: #fff; text-align: center;
+      background:
+        radial-gradient(1.5px 1.5px at 12% 22%, rgb(255 255 255 / 0.7) 50%, transparent 51%),
+        radial-gradient(1px 1px at 28% 64%, rgb(255 255 255 / 0.55) 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 71% 18%, rgb(255 255 255 / 0.65) 50%, transparent 51%),
+        radial-gradient(1px 1px at 84% 58%, rgb(255 255 255 / 0.5) 50%, transparent 51%),
+        radial-gradient(1px 1px at 46% 12%, rgb(255 255 255 / 0.5) 50%, transparent 51%),
+        radial-gradient(1px 1px at 58% 78%, rgb(255 255 255 / 0.45) 50%, transparent 51%),
+        radial-gradient(60% 55% at 50% 42%, rgb(243 223 162 / 0.16), transparent 70%),
+        radial-gradient(120% 90% at 50% 120%, #1d2d77 0%, var(--night) 55%, #070d2b 100%);
+    }
+    .stage__valance { position: absolute; inset: 0 0 auto; height: 58px; z-index: 3; pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 0, var(--velvet-light) 0 20px, var(--velvet) 21px 28px, transparent 29px) 0 18px / 64px 40px repeat-x,
+        linear-gradient(var(--velvet-dark), var(--velvet)) 0 0 / 100% 20px no-repeat;
+      filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.45));
+    }
+    .stage__valance::after { content: ''; position: absolute; inset: 18px 0 auto; height: 3px; background: linear-gradient(90deg, var(--gilt-deep), var(--gilt-light) 50%, var(--gilt-deep)); }
+    .stage__curtain { position: absolute; top: 0; bottom: 0; width: clamp(34px, 11vw, 170px); z-index: 2; pointer-events: none;
+      background: repeating-linear-gradient(90deg, var(--velvet-dark) 0 5px, var(--velvet) 12px, var(--velvet-light) 17px, var(--velvet) 22px, var(--velvet-dark) 30px);
+      animation: part 1.3s cubic-bezier(0.3, 0.7, 0.2, 1) 0.2s both;
+    }
+    .stage__curtain--l { left: 0; border-bottom-right-radius: 100% 26%; box-shadow: inset -26px 0 34px rgb(0 0 0 / 0.5), 10px 0 30px rgb(0 0 0 / 0.35); --from: 260%; }
+    .stage__curtain--r { right: 0; border-bottom-left-radius: 100% 26%; box-shadow: inset 26px 0 34px rgb(0 0 0 / 0.5), -10px 0 30px rgb(0 0 0 / 0.35); --from: -260%; }
+    @keyframes part { from { transform: translateX(var(--from)); } to { transform: none; } }
+    .stage__in { position: relative; z-index: 1; width: min(100% - 2 * clamp(44px, 12vw, 190px), 820px); margin-inline: auto; padding: clamp(84px, 11vw, 120px) 0 clamp(48px, 7vw, 76px); }
+    .stage h1 { font-family: var(--ruqaa); font-weight: 700; font-size: clamp(2.7rem, 9vw, 5.4rem); line-height: 1.5; color: var(--gilt-light);
+      background: linear-gradient(180deg, #fff6d8 10%, var(--gilt) 55%, #a8792a 95%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 18px rgb(216 177 90 / 0.35)); }
+    .stage__lede { margin: 6px auto 0; max-width: 48ch; color: rgb(255 255 255 / 0.84); font-size: clamp(1rem, 2.2vw, 1.15rem); line-height: 1.9; }
+    .credits { list-style: none; padding: 0; margin: clamp(22px, 4vw, 34px) auto 0; max-width: 62ch; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; row-gap: 4px; }
+    .credits li { display: inline-flex; align-items: baseline; }
+    .credits li::before { content: '⚜'; margin-inline: 12px 8px; color: var(--gilt); font-size: 0.8em; }
+    .credits a { color: var(--gilt-light); font-family: var(--display); font-weight: 600; font-size: clamp(1rem, 2.4vw, 1.25rem); line-height: 2; text-decoration: none; background: linear-gradient(var(--gilt), var(--gilt)) 50% 100% / 0 1.5px no-repeat; transition: background-size 0.25s; }
+    .credits a:hover, .credits a:focus-visible { background-size: 100% 1.5px; color: #fff; }
+    .stage__cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: clamp(22px, 4vw, 32px); }
+    .btn-gilt { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 22px; border-radius: 999px; background: linear-gradient(180deg, var(--gilt-light), var(--gilt)); color: var(--night); font-weight: 800; text-decoration: none; box-shadow: 0 8px 24px -8px rgb(216 177 90 / 0.7); }
+    .btn-gilt:hover { color: var(--night); filter: brightness(1.06); }
+    .btn-line { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 22px; border-radius: 999px; color: #fff; font-weight: 700; text-decoration: none; box-shadow: inset 0 0 0 1.5px rgb(243 223 162 / 0.6); }
+    .btn-line:hover { color: var(--night); background: var(--gilt-light); }
+    @media (max-width: 640px) {
+      .stage__in { display: flex; flex-direction: column; align-items: center; }
+      .stage__cta { order: 1; }
+      .credits { order: 2; flex-direction: column; align-items: center; margin-top: 26px; }
+      .credits li::before { display: none; }
+      .credits a { font-size: 1.05rem; line-height: 2.1; }
+    }
+    .stage :focus-visible { outline-color: var(--gilt-light); }
+    .stage__floor { position: absolute; inset: auto 0 0; height: 10px; z-index: 2; background: linear-gradient(90deg, var(--gilt-deep), var(--gilt-light) 50%, var(--gilt-deep)); }
+
+    /* ---------- Shared section heads ---------- */
+    .spx-sec { padding-block: clamp(40px, 6vw, 64px); }
+    .spx-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 24px; margin-bottom: 22px; }
+    .spx-head h2 { font-family: var(--display); font-weight: 800; font-size: clamp(1.6rem, 3.6vw, 2.2rem); }
+    .spx-head p { margin: 4px 0 0; color: var(--muted); max-width: 56ch; }
+
+    /* ---------- Offers as ticket stubs ---------- */
+    .stubs { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px; }
+    .stub { position: relative; display: grid; grid-template-columns: 30% minmax(0, 1fr); min-width: 0; border-radius: 16px; background: #fff; box-shadow: 0 1px 0 rgb(12 44 58 / 0.06), 0 14px 30px -18px rgb(12 44 58 / 0.4); }
+    .stub__value { position: relative; display: grid; place-content: center; gap: 2px; padding: 18px 10px; border-radius: 0 16px 16px 0; background: linear-gradient(160deg, #13246a, var(--night)); color: var(--gilt-light); text-align: center; }
+    .stub__value b { font-family: var(--display); font-weight: 800; font-size: clamp(1.8rem, 6vw, 2.3rem); line-height: 1.1; direction: ltr; }
+    .stub__value b.is-code { font-size: clamp(1.05rem, 3.6vw, 1.25rem); letter-spacing: 0.12em; }
+    .stub__value small { color: rgb(255 255 255 / 0.75); font-size: 0.875rem; }
+    /* perforation between the stub and the details */
+    .stub__value::after { content: ''; position: absolute; inset-block: 10px; inset-inline-end: -1px; border-inline-end: 2px dashed rgb(216 177 90 / 0.8); }
+    .stub::before, .stub::after { content: ''; position: absolute; inset-inline-start: calc(30% - 9px); width: 18px; height: 18px; border-radius: 50%; background: var(--paper); z-index: 1; }
+    .stub::before { top: -9px; } .stub::after { bottom: -9px; }
+    .stub__body { display: grid; gap: 6px; align-content: center; padding: 16px 18px; min-width: 0; }
+    .stub__by { font-weight: 800; color: var(--ink); font-family: var(--display); }
+    .stub__body p { margin: 0; color: var(--muted); line-height: 1.7; }
+    .stub__row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 4px; }
+    .stub__row a { font-weight: 700; color: var(--gilt-deep); }
+
+    /* ---------- Gallery ---------- */
+    .adroom { background: var(--paper); }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filters button { min-height: 42px; padding: 8px 16px; border: 0; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+    .filters button[aria-pressed='true'] { background: var(--ink); color: #fff; box-shadow: none; }
+    .filters button span { opacity: 0.6; font-weight: 600; margin-inline-start: 4px; }
+
+    .pad { position: relative; background: #fff; border: 3px double #d9c48f; border-radius: 6px; padding: 10px; scroll-margin-top: 90px; min-width: 0; }
+    .pad[hidden] { display: none; }
+    .pad__art { position: relative; display: block; border-radius: 2px; overflow: hidden; background: #f3f0e8; }
+    .pad__art img { display: block; width: 100%; height: auto; }
+    .pad__zoom { position: absolute; inset-block-end: 10px; inset-inline-start: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: rgb(11 22 64 / 0.82); color: #fff; font-size: 0.8125rem; font-weight: 700; opacity: 0; transition: opacity 0.2s; }
+    .pad__art:hover .pad__zoom, .pad__art:focus-visible .pad__zoom { opacity: 1; }
+    @media (hover: none) { .pad__zoom { opacity: 1; } }
+    .pad__badge { position: absolute; top: 10px; inset-inline-start: 10px; padding: 5px 12px; border-radius: 999px; background: var(--velvet); color: #fff; font-weight: 800; font-size: 0.875rem; }
+    .pad__thumbs { display: flex; gap: 8px; margin-top: 8px; }
+    .pad__thumbs a { width: 64px; height: 64px; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px #d9c48f; }
+    .pad__thumbs img { width: 100%; height: 100%; object-fit: cover; }
+    .pad__body { display: grid; gap: 8px; padding: 14px 6px 6px; }
+    .pad__kind { margin: 0; color: var(--gilt-deep); font-weight: 700; font-size: 0.9375rem; }
+    .pad h3 { font-size: 1.25rem; line-height: 1.4; }
+    .pad__about { margin: 0; color: var(--muted); line-height: 1.75; }
+    .facts { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 0.9375rem; }
+    .facts li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; line-height: 1.65; }
+    .facts svg { color: var(--gilt-deep); margin-top: 3px; }
+    .acts { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+    .act { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 14px; border-radius: 10px; background: #f1ece0; color: var(--ink); font-weight: 700; font-size: 0.9375rem; text-decoration: none; }
+    .act:hover { background: var(--ink); color: #fff; }
+    .act--call { background: var(--ink); color: #fff; }
+    .act--call:hover { background: var(--gilt); color: var(--night); }
+    .act--wa { background: #1faa59; color: #fff; }
+    .act--wa:hover { background: #168a47; color: #fff; }
+    .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+
+    .cols { columns: 3 300px; column-gap: 22px; }
+    .cols > .pad { break-inside: avoid; margin-bottom: 22px; display: block; }
+    .cols > .pad[hidden] { display: none; }
+
+    /* The one full-page ad */
+    .feature { margin-bottom: 26px; padding: clamp(14px, 3vw, 26px); }
+    .feature__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; }
+    @media (min-width: 860px) { .feature__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; } }
+    .feature__col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .who { display: flex; align-items: center; gap: 16px; min-width: 0; }
+    .who__photo { flex: none; width: clamp(84px, 22vw, 112px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--gilt); }
+    .who__photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
+    .who h3 { font-size: clamp(1.25rem, 3.2vw, 1.6rem); }
+    .feature__lead { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(1.15rem, 2.6vw, 1.4rem); color: var(--ink); line-height: 1.55; }
+    .feature__h { margin: 0; font-weight: 800; color: var(--gilt-deep); }
+    .ticks { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .ticks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; line-height: 1.65; }
+    .ticks svg { color: #4fae3a; margin-top: 3px; }
+    .gift { display: grid; gap: 10px; padding: 16px 18px; border-radius: 12px; background: linear-gradient(160deg, #13246a, var(--night)); color: #fff; }
+    .gift p { margin: 0; color: var(--gilt-light); font-weight: 600; line-height: 1.7; }
+    .gift__code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .gift__code code { padding: 6px 16px; border: 2px dashed var(--gilt); border-radius: 10px; font-family: var(--display); font-size: 1.25rem; font-weight: 800; letter-spacing: 0.16em; color: #fff; direction: ltr; }
+    .copy { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 14px; border: 0; border-radius: 10px; background: var(--gilt); color: var(--night); font: inherit; font-weight: 800; cursor: pointer; }
+    .copy:hover { background: var(--gilt-light); }
+
+    /* ---------- Sponsor tiers (when logos are added) and closing ---------- */
     .tier { margin-bottom: 28px; }
     .tier h3 { display: flex; align-items: center; gap: 10px; font-size: 1.125rem; margin-bottom: 12px; }
     .tier h3::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
     .logos { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
     .logo-card { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 18px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--c); color: var(--text); text-decoration: none; height: 100%; }
     .logo-card img { width: 100%; max-width: 140px; aspect-ratio: 3 / 2; object-fit: contain; }
-    .logo-card strong { color: var(--ink); }
-    .logo-card small { color: var(--muted); line-height: 1.6; }
-    /* ---- Ads booklet («الإعلانات») ---- */
-    .ads-intro { background: radial-gradient(120% 140% at 85% 0%, #1b3d6e 0%, #0b1d3a 55%, #081428 100%); color: #fff; position: relative; overflow: hidden; }
-    .ads-intro::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 20% 30%, rgb(201 169 97 / 0.16), transparent 40%), radial-gradient(circle at 70% 90%, rgb(242 194 48 / 0.1), transparent 35%); pointer-events: none; }
-    .ads-intro__in { position: relative; display: grid; grid-template-columns: auto 1fr; gap: clamp(20px, 4vw, 48px); align-items: center; padding-block: clamp(36px, 6vw, 64px); }
-    .ads-cover { width: clamp(150px, 22vw, 240px); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 3px #c9a961, 0 0 0 9px rgb(201 169 97 / 0.22), 0 24px 60px rgb(0 0 0 / 0.5); object-fit: cover; }
-    .ads-intro__eyebrow { display: inline-flex; align-items: center; gap: 8px; color: #e8d7a8; font-weight: 700; letter-spacing: 0.02em; }
-    .ads-intro__eyebrow::before { content: ''; width: 28px; height: 2px; background: #c9a961; }
-    .ads-intro h2 { color: #f3e3b3; font-family: var(--display); font-weight: 800; font-size: clamp(2.4rem, 7vw, 4.2rem); line-height: 1.2; margin-top: 6px; text-shadow: 0 2px 0 #7a5a1c, 0 10px 30px rgb(0 0 0 / 0.35); }
-    .ads-intro p { margin: 10px 0 0; max-width: 54ch; color: rgb(255 255 255 / 0.82); font-size: 1.0625rem; }
-    .ads-intro__meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-    .ads-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(201 169 97 / 0.5); color: #f3e3b3; font-size: 0.9375rem; font-weight: 600; }
-    @media (max-width: 640px) { .ads-intro__in { grid-template-columns: 1fr; justify-items: center; text-align: center; } .ads-intro p { margin-inline: auto; } .ads-intro__meta { justify-content: center; } .ads-intro__eyebrow::before { display: none; } }
+    .closing { text-align: center; padding-block: clamp(36px, 6vw, 60px); border-top: 1px solid var(--line); }
+    .closing p { margin: 0 auto; max-width: 52ch; }
+    .closing__big { font-family: var(--display); font-weight: 800; font-size: clamp(1.2rem, 3vw, 1.6rem); color: var(--ink); line-height: 1.7; }
+    .closing__small { margin-top: 8px !important; color: var(--muted); }
 
-    .ads-desk { overflow-x: clip; }
-    .ads-desk { background: #f3efe6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='2' cy='2' r='1' fill='%23d9d1bf'/%3E%3C/svg%3E"); padding-block: clamp(44px, 7vw, 76px); }
-    .ads-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 44px 26px; min-width: 0; }
-    .ad { position: relative; display: flex; flex-direction: column; background: #fffdf8; border-radius: 18px; box-shadow: 0 1px 0 #e6dfcf, 0 14px 34px -18px rgb(12 44 58 / 0.35); transition: transform 0.25s ease, box-shadow 0.25s ease; }
-    .ad:hover { transform: translateY(-4px); box-shadow: 0 1px 0 #e6dfcf, 0 24px 44px -20px rgb(12 44 58 / 0.45); }
-    /* spiral binding along the top edge, like the printed booklet */
-    .ad::before { content: ''; position: absolute; top: -11px; inset-inline: 18px; height: 26px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23727d83'/%3E%3Cstop offset='.5' stop-color='%23f5f7f8'/%3E%3Cstop offset='1' stop-color='%23697379'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='13' cy='19' r='3.4' fill='%23243238'/%3E%3Cpath d='M10 19V6.5a3 3 0 016 0V16' fill='none' stroke='url(%23g)' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x center / 26px 26px; pointer-events: none; }
-    .ad__ribbon { display: block; width: min(68%, 260px); height: auto; margin: 22px auto 6px; mix-blend-mode: multiply; }
-    .ad__no { position: absolute; top: 20px; inset-inline-end: 16px; font-family: var(--display); font-weight: 800; font-size: 0.875rem; color: #9a7b3c; direction: ltr; }
-    .ad__media { position: relative; display: block; margin: 6px 16px 0; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #eee8da; isolation: isolate; }
-    .ad__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-    .ad__media .ad__bg { object-fit: cover; filter: blur(22px) saturate(1.2); transform: scale(1.25); opacity: 0.5; z-index: -1; }
-    .ad__zoom { position: absolute; inset-block-end: 10px; inset-inline-start: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: rgb(12 44 58 / 0.78); color: #fff; font-size: 0.8125rem; font-weight: 600; opacity: 0; translate: 0 6px; transition: opacity 0.2s, translate 0.2s; }
-    .ad__media:hover .ad__zoom, .ad__media:focus-visible .ad__zoom { opacity: 1; translate: 0 0; }
-    @media (hover: none) { .ad__zoom { opacity: 1; translate: 0 0; } }
-    .ad__badge { position: absolute; top: 12px; inset-inline-start: 12px; padding: 5px 12px; border-radius: 999px; background: #c8322f; color: #fff; font-weight: 800; font-size: 0.875rem; box-shadow: 0 6px 16px rgb(200 50 47 / 0.35); }
-    .ad__thumbs { display: flex; gap: 8px; margin: 8px 16px 0; }
-    .ad__thumbs a { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 2px #fffdf8, 0 0 0 3px #d9cfb7; }
-    .ad__thumbs img { width: 100%; height: 100%; object-fit: cover; }
-    .ad__body { display: flex; flex-direction: column; gap: 10px; flex: 1; padding: 16px 20px 20px; }
-    .ad__kind { margin: 0; color: #9a7b3c; font-weight: 700; font-size: 0.9375rem; }
-    .ad h3 { font-size: 1.3rem; line-height: 1.4; }
-    .ad__about { margin: 0; color: var(--muted); line-height: 1.75; }
-    .ad__facts { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 0.9375rem; color: var(--text); }
-    .ad__facts li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; line-height: 1.65; }
-    .ad__facts svg { color: #9a7b3c; margin-top: 3px; }
-    .ad__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
-    .ad-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 8px 14px; border-radius: 12px; background: #f1ece0; color: var(--ink); font-weight: 700; font-size: 0.9375rem; text-decoration: none; transition: background 0.2s, color 0.2s; }
-    .ad-btn:hover { background: var(--ink); color: #fff; }
-    .ad-btn--call { background: var(--ink); color: #fff; }
-    .ad-btn--call:hover { background: #c9a961; color: var(--ink); }
-    .ad-btn--wa { background: #1faa59; color: #fff; }
-    .ad-btn--wa:hover { background: #168a47; color: #fff; }
-    .ad-btn .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
-
-    .ads-grid > li { min-width: 0; }
-    .ad--feature { grid-column: 1 / -1; box-shadow: 0 0 0 2px #c9a961, 0 18px 40px -20px rgb(12 44 58 / 0.45); }
-    .ad--feature:hover { transform: none; }
-    .feat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 8px clamp(18px, 3.5vw, 36px) clamp(20px, 3.5vw, 34px); min-width: 0; }
-    @media (min-width: 860px) { .feat { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; } }
-    .feat__main, .feat__side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-    .feat__who { display: flex; align-items: center; gap: 16px; min-width: 0; }
-    .feat__photo { flex: none; width: clamp(84px, 22vw, 116px); height: clamp(84px, 22vw, 116px); border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px #fffdf8, 0 0 0 5px #c9a961, 0 10px 24px -10px rgb(12 44 58 / 0.5); }
-    .feat__photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
-    .feat__name { min-width: 0; display: grid; gap: 4px; }
-    .feat__name h3 { font-size: clamp(1.25rem, 3.2vw, 1.6rem); line-height: 1.35; }
-    .feat__lead { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(1.15rem, 2.6vw, 1.4rem); color: var(--ink); line-height: 1.55; }
-    .feat__h { margin: 0; font-weight: 800; color: #9a7b3c; }
-    .feat__list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-    .feat__list li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; line-height: 1.65; }
-    .feat__list svg { color: #4fae3a; margin-top: 3px; }
-    .gift { display: grid; gap: 10px; padding: 16px 18px; border-radius: 14px; background: linear-gradient(150deg, #0b1d3a, #12305a); color: #fff; }
-    .gift p { margin: 0; color: #f3e3b3; font-weight: 600; line-height: 1.7; }
-    .gift__code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .gift__code code { padding: 6px 16px; border: 2px dashed #c9a961; border-radius: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.18em; color: #fff; direction: ltr; }
-    .gift__copy { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px; border: 0; border-radius: 10px; background: #c9a961; color: #0b1d3a; font: inherit; font-weight: 700; cursor: pointer; }
-    .gift__copy:hover { background: #e8d7a8; }
-    .ads-foot { margin: 36px auto 0; text-align: center; color: var(--muted); max-width: 60ch; }
-    @media (prefers-reduced-motion: reduce) { .ad, .ad__zoom { transition: none; } .ad:hover { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .stage__curtain { animation: none; } .credits a, .pad__zoom { transition: none; } }
   </style>
 
-  <section class="sp-hero" aria-labelledby="sp-title">
-    <div class="wrap sp-hero__in">
-      <div>
-        <span class="sp-eyebrow">عيد الـ74 للمجموعة الحادية عشر</span>
+  <div class="spx">
+    <section class="stage" aria-labelledby="sp-title">
+      <span class="stage__valance" aria-hidden="true"></span>
+      <span class="stage__curtain stage__curtain--l" aria-hidden="true"></span>
+      <span class="stage__curtain stage__curtain--r" aria-hidden="true"></span>
+      <div class="stage__in">
         <h1 id="sp-title">شكراً لرعاتنا</h1>
-        <p>أصدقاء المجموعة وأسرها وقادتها الذين وقفوا بجانبها في احتفالها بمرور 74 عاماً. تعرّف عليهم وادعمهم، كما دعموا الكشافة.</p>
-        <p class="btn-wrap">
-          {ads.length > 0 && <a class="btn btn--gold" href="#ads">تعرّف على الرعاة</a>}
-          {adOffers.length > 0 && <a class="btn btn--light" href="#offers">عروض الرعاة</a>}
-        </p>
-      </div>
-      <span class="sp-74" aria-hidden="true">74</span>
-    </div>
-    {ads.length > 0 && (
-      <div class="wrap thanks">
-        <span class="thanks__label">{ads.length} راعياً</span>
-        <ul class="thanks__list" role="list">
-          {ads.map((a) => <li><a href={`#ad-${no(a)}`}>{a.name}</a></li>)}
-        </ul>
-      </div>
-    )}
-  </section>
-
-
-  {ads.length > 0 && (
-    <section id="ads" aria-labelledby="ads-title">
-      <div class="ads-intro">
-        <div class="wrap ads-intro__in">
-          <img class="ads-cover" src="/ads/cover.webp" width="900" height="900" alt="شعار الإعلانات: المجموعة الحادية عشر، احتفال الـ74" />
-          <div>
-            <span class="ads-intro__eyebrow">كراسة عيد الـ74</span>
-            <h2 id="ads-title">الإعلانات</h2>
-            <p>إعلان كل راعٍ في صفحته، كما نُشر في كراسة الاحتفال. اضغط على الإعلان لتكبيره، أو تواصل مع صاحبه مباشرة.</p>
-            <div class="ads-intro__meta">
-              <span class="ads-chip">{ads.length} راعياً</span>
-              <span class="ads-chip">شكراً لكل من دعم المجموعة</span>
-            </div>
-          </div>
+        <p class="stage__lede">في عيدها الـ74، تشكر المجموعة الحادية عشر أصدقاءها وأسرها وقادتها الذين دعموا الاحتفال. تعرّف عليهم وادعمهم، كما دعموا الكشافة.</p>
+        {ads.length > 0 && (
+          <ul class="credits" role="list" aria-label="رعاة عيد الـ74">
+            {ads.map((a) => <li><a href={`#${slug(a)}`}>{a.name}</a></li>)}
+          </ul>
+        )}
+        <div class="stage__cta">
+          {ads.length > 0 && <a class="btn-gilt" href="#ads">تعرّف على الرعاة</a>}
+          {offerCount > 0 && <a class="btn-line" href="#offers">{offerLabel}</a>}
         </div>
       </div>
-      <div class="ads-desk">
-        <div class="wrap">
-          <ul class="ads-grid" role="list">
+      <span class="stage__floor" aria-hidden="true"></span>
+    </section>
+
+    {offerCount > 0 && (
+      <section class="spx-sec wrap" id="offers" aria-labelledby="offers-title">
+        <div class="spx-head">
+          <div>
+            <h2 id="offers-title">{offerLabel}</h2>
+            <p>هدايا من رعاة الاحتفال لأعضاء المجموعة وأسرها.</p>
+          </div>
+        </div>
+        <ul class="stubs" role="list">
+          {adOffers.map((a) => (
+            <li class="stub">
+              <div class="stub__value">
+                {a.code ? <b class="is-code">{a.code}</b> : <b>{(a.badge ?? '').replace('خصم ', '')}</b>}
+                <small>{a.code ? 'كود الخصم' : 'خصم'}</small>
+              </div>
+              <div class="stub__body">
+                <span class="stub__by">{a.name}</span>
+                <p>{a.offer}</p>
+                <div class="stub__row">
+                  {a.code && <button class="copy" type="button" data-copy={a.code}><Icon name="copy" size={16} /> <span>نسخ الكود</span></button>}
+                  <a href={`#${slug(a)}`}>الإعلان وطرق التواصل</a>
+                </div>
+              </div>
+            </li>
+          ))}
+          {offers.map((o) => (
+            <li class="stub">
+              <div class="stub__value">{o.code ? <b class="is-code">{o.code}</b> : <b>⚜</b>}<small>{o.code ? 'كود الخصم' : 'عرض'}</small></div>
+              <div class="stub__body">
+                <span class="stub__by">{o.sponsor}</span>
+                <p>{o.title}{o.details ? `. ${o.details}` : ''}</p>
+                <div class="stub__row">
+                  {o.until && <span>ساري حتى {fmtDate(o.until)}</span>}
+                  {o.url && <a href={o.url} target="_blank" rel="noopener">صفحة الراعي</a>}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {ads.length > 0 && (
+      <section class="adroom" id="ads" aria-labelledby="ads-title">
+        <div class="spx-sec wrap">
+          <div class="spx-head">
+            <div>
+              <h2 id="ads-title">إعلانات الرعاة</h2>
+              <p>كما نُشرت في كراسة الاحتفال. اضغط على الإعلان لتكبيره، وتواصل مع صاحبه بضغطة.</p>
+            </div>
+            {usedCats.length > 1 && (
+              <div class="filters" role="group" aria-label="تصفية الإعلانات" data-filters>
+                <button type="button" aria-pressed="true" data-cat="">الكل<span>{ads.length}</span></button>
+                {usedCats.map((c) => <button type="button" aria-pressed="false" data-cat={c.key}>{c.name}<span>{ads.filter((a) => a.cat === c.key).length}</span></button>)}
+              </div>
+            )}
+          </div>
+
+          {featureAds.map((a) => (
+            <article class="pad feature" id={slug(a)} data-cat={a.cat} aria-labelledby={`${slug(a)}-t`}>
+              <div class="feature__grid">
+                <div class="feature__col">
+                  <div class="who">
+                    <a class="who__photo" href={a.images[0].src} data-zoom aria-label={`تكبير صورة ${a.kind ?? a.name}`}>
+                      <img src={a.images[0].src} width={a.images[0].w} height={a.images[0].h} alt={a.kind ?? a.name} loading="lazy" />
+                    </a>
+                    <div>
+                      <h3 id={`${slug(a)}-t`}>{a.name}</h3>
+                      {a.kind && <p class="pad__kind">{a.kind}</p>}
+                    </div>
+                  </div>
+                  {a.lead && <p class="feature__lead">{a.lead}</p>}
+                  {a.body && <p class="pad__about">{a.body}</p>}
+                </div>
+                <div class="feature__col">
+                  {a.list && (
+                    <>
+                      <p class="feature__h">بنستقبل في بيتك</p>
+                      <ul class="ticks" role="list">
+                        {a.list.map((x) => <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg><span>{x}</span></li>)}
+                      </ul>
+                    </>
+                  )}
+                  {a.code && (
+                    <div class="gift">
+                      {a.gift && <p>⚜ {a.gift}</p>}
+                      <div class="gift__code">
+                        <code>{a.code}</code>
+                        <button class="copy" type="button" data-copy={a.code}><Icon name="copy" size={16} /> <span>نسخ الكود</span></button>
+                      </div>
+                    </div>
+                  )}
+                  <div class="acts">
+                    {a.whatsapp && <a class="act act--wa" href={wa(a.whatsapp, a.whatsappText)} target="_blank" rel="noopener"><Icon name="whatsapp" size={17} /> احجز على واتساب <span class="num">{a.whatsapp}</span></a>}
+                    {a.phones?.map((n) => <a class="act" href={tel(n)}><Icon name="phone" size={16} /><span class="num">{n}</span></a>)}
+                    {a.link && <a class="act" href={a.link} target="_blank" rel="noopener"><Icon name="link" size={16} /> بطاقة التواصل</a>}
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
+
+          <div class="cols">
             {plainAds.map((a) => (
-              <li class="ad" id={`ad-${no(a)}`}>
-                <span class="ad__no">{no(a)}</span>
-                <img class="ad__ribbon" src="/ads/ribbon.webp" width="554" height="183" alt="" loading="lazy" />
-                <a class="ad__media" href={a.images[0].src} data-zoom aria-label={`تكبير إعلان ${a.name}`}>
-                  <img class="ad__bg" src={a.images[0].src} alt="" aria-hidden="true" loading="lazy" />
+              <article class="pad" id={slug(a)} data-cat={a.cat} aria-labelledby={`${slug(a)}-t`}>
+                <a class="pad__art" href={a.images[0].src} data-zoom aria-label={`تكبير إعلان ${a.name}`}>
                   <img src={a.images[0].src} width={a.images[0].w} height={a.images[0].h} alt={`إعلان ${a.name}`} loading="lazy" />
-                  {a.badge && <span class="ad__badge">{a.badge}</span>}
-                  <span class="ad__zoom"><Icon name="zoom" size={15} /> {a.images.length > 1 ? `تكبير (${a.images.length} صور)` : 'تكبير'}</span>
+                  {a.badge && <span class="pad__badge">{a.badge}</span>}
+                  <span class="pad__zoom"><Icon name="zoom" size={15} /> {a.images.length > 1 ? `تكبير (${a.images.length} صور)` : 'تكبير'}</span>
                 </a>
                 {a.images.length > 1 && (
-                  <div class="ad__thumbs">
+                  <div class="pad__thumbs">
                     {a.images.slice(1).map((im, i) => (
                       <a href={im.src} data-zoom aria-label={`صورة ${i + 2} من إعلان ${a.name}`}><img src={im.src} alt="" loading="lazy" /></a>
                     ))}
                   </div>
                 )}
-                <div class="ad__body">
-                  {a.kind && <p class="ad__kind">{a.kind}</p>}
-                  <h3>{a.name}</h3>
-                  {a.about && <p class="ad__about">{a.about}</p>}
+                <div class="pad__body">
+                  {a.kind && <p class="pad__kind">{a.kind}</p>}
+                  <h3 id={`${slug(a)}-t`}>{a.name}</h3>
+                  {a.about && <p class="pad__about">{a.about}</p>}
                   {(a.address || a.hours) && (
-                    <ul class="ad__facts" role="list">
-                      {a.address?.map((ad) => <li><Icon name="pin" size={17} /><span>{ad}</span></li>)}
+                    <ul class="facts" role="list">
+                      {a.address?.map((x) => <li><Icon name="pin" size={17} /><span>{x}</span></li>)}
                       {a.hours && <li><Icon name="clock" size={17} /><span>{a.hours}</span></li>}
                     </ul>
                   )}
-                  <div class="ad__actions">
-                    {a.phones?.map((n, i) => (
-                      <a class={i === 0 ? 'ad-btn ad-btn--call' : 'ad-btn'} href={tel(n)} aria-label={`اتصال ${a.name}: ${n}`}><Icon name="phone" size={16} /><span class="num">{n}</span></a>
-                    ))}
-                    {a.telegram && <a class="ad-btn" href={a.telegram} target="_blank" rel="noopener"><Icon name="telegram" size={16} /> تيليجرام</a>}
-                    {a.instagram && <a class="ad-btn" href={a.instagram} target="_blank" rel="noopener"><Icon name="instagram" size={16} /> إنستجرام</a>}
-                    {a.facebook && <a class="ad-btn" href={a.facebook} target="_blank" rel="noopener"><Icon name="facebook" size={16} /> فيسبوك</a>}
-                    {a.email && <a class="ad-btn" href={`mailto:${a.email}`}><Icon name="mail" size={16} /> بريد إلكتروني</a>}
-                    {a.website && <a class="ad-btn" href={a.website} target="_blank" rel="noopener"><Icon name="store" size={16} /> المتجر الإلكتروني</a>}
-                  </div>
-                </div>
-              </li>
-            ))}
-            {featureAds.map((a) => (
-              <li class="ad ad--feature" id={`ad-${no(a)}`}>
-                <span class="ad__no">{no(a)}</span>
-                <img class="ad__ribbon" src="/ads/ribbon.webp" width="554" height="183" alt="" loading="lazy" />
-                <div class="feat">
-                  <div class="feat__main">
-                    <div class="feat__who">
-                      <a class="feat__photo" href={a.images[0].src} data-zoom aria-label={`تكبير صورة ${a.kind ?? a.name}`}>
-                        <img src={a.images[0].src} width={a.images[0].w} height={a.images[0].h} alt={a.kind ?? a.name} loading="lazy" />
-                      </a>
-                      <div class="feat__name">
-                        <h3>{a.name}</h3>
-                        {a.kind && <p class="ad__kind">{a.kind}</p>}
-                      </div>
+                  {(a.phones || a.telegram || a.instagram || a.facebook || a.email || a.website) && (
+                    <div class="acts">
+                      {a.phones?.map((n, i) => (
+                        <a class={i === 0 ? 'act act--call' : 'act'} href={tel(n)} aria-label={`اتصال ${a.name}: ${n}`}><Icon name="phone" size={16} /><span class="num">{n}</span></a>
+                      ))}
+                      {a.telegram && <a class="act" href={a.telegram} target="_blank" rel="noopener"><Icon name="telegram" size={16} /> تيليجرام</a>}
+                      {a.instagram && <a class="act" href={a.instagram} target="_blank" rel="noopener"><Icon name="instagram" size={16} /> إنستجرام</a>}
+                      {a.facebook && <a class="act" href={a.facebook} target="_blank" rel="noopener"><Icon name="facebook" size={16} /> فيسبوك</a>}
+                      {a.website && <a class="act" href={a.website} target="_blank" rel="noopener"><Icon name="store" size={16} /> المتجر الإلكتروني</a>}
+                      {a.email && <a class="act" href={`mailto:${a.email}`}><Icon name="mail" size={16} /> بريد إلكتروني</a>}
                     </div>
-                    {a.lead && <p class="feat__lead">{a.lead}</p>}
-                    {a.body && <p class="ad__about">{a.body}</p>}
-                  </div>
-                  <div class="feat__side">
-                    {a.list && (
-                      <>
-                        <p class="feat__h">بنستقبل في بيتك</p>
-                        <ul class="feat__list" role="list">
-                          {a.list.map((x) => <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg><span>{x}</span></li>)}
-                        </ul>
-                      </>
-                    )}
-                    {a.code && (
-                      <div class="gift">
-                        {a.gift && <p>⚜️ {a.gift}</p>}
-                        <div class="gift__code">
-                          <code>{a.code}</code>
-                          <button class="gift__copy" type="button" data-copy={a.code}><Icon name="copy" size={16} /> <span>نسخ الكود</span></button>
-                        </div>
-                      </div>
-                    )}
-                    <div class="ad__actions">
-                      {a.whatsapp && <a class="ad-btn ad-btn--wa" href={wa(a.whatsapp, a.whatsappText)} target="_blank" rel="noopener"><Icon name="whatsapp" size={17} /> احجز على واتساب <span class="num">{a.whatsapp}</span></a>}
-                      {a.phones?.map((n) => <a class="ad-btn" href={tel(n)}><Icon name="phone" size={16} /><span class="num">{n}</span></a>)}
-                      {a.link && <a class="ad-btn" href={a.link} target="_blank" rel="noopener"><Icon name="link" size={16} /> بطاقة التواصل</a>}
-                    </div>
-                  </div>
+                  )}
                 </div>
-              </li>
+              </article>
             ))}
-          </ul>
+          </div>
         </div>
-      </div>
-    </section>
-  )}
+      </section>
+    )}
 
-  {(adOffers.length > 0 || offers.length > 0) && (
-    <section class="sp wrap" id="offers" aria-labelledby="offers-title">
-      <div class="sp-head">
-        <h2 id="offers-title">عروض رعاتنا لأسر المجموعة</h2>
-        <p>عروض خاصة يقدّمها رعاة عيد الـ74 لأعضاء المجموعة وأسرها.</p>
-      </div>
-      <ul class="offers" role="list">
-        {adOffers.map((a) => (
-          <li class="offer">
-            <span class="offer__by">{a.name}</span>
-            <h3>{a.badge ?? 'عرض خاص'}</h3>
-            <p>{a.offer}</p>
-            {a.code && <span class="offer__code">{a.code}</span>}
-            <a href={`#ad-${no(a)}`}>تفاصيل الإعلان والتواصل</a>
-          </li>
+    {sponsors.length > 0 && (
+      <section class="spx-sec wrap" aria-labelledby="sponsors-title">
+        <div class="spx-head"><h2 id="sponsors-title">رعاة الاحتفال</h2></div>
+        {tiers.filter((t) => sponsors.some((s) => s.tier === t.key)).map((t) => (
+          <div class="tier" style={`--c:${t.color}`}>
+            <h3>{t.name}</h3>
+            <ul class="logos" role="list">
+              {sponsors.filter((s) => s.tier === t.key).map((s) => {
+                const inner = (
+                  <>
+                    {s.logo && <img src={s.logo} alt="" loading="lazy" />}
+                    <strong>{s.name}</strong>
+                    {s.about && <small>{s.about}</small>}
+                  </>
+                );
+                return <li>{s.url ? <a class="logo-card" href={s.url} target="_blank" rel="noopener">{inner}</a> : <div class="logo-card">{inner}</div>}</li>;
+              })}
+            </ul>
+          </div>
         ))}
-        {offers.map((o) => (
-          <li class="offer">
-            <span class="offer__by">{o.sponsor}</span>
-            <h3>{o.title}</h3>
-            {o.details && <p>{o.details}</p>}
-            {o.code && <span class="offer__code">{o.code}</span>}
-            {o.until && <span class="offer__until">ساري حتى {fmtDate(o.until)}</span>}
-            {o.url && <a href={o.url} target="_blank" rel="noopener">زيارة صفحة الراعي <Icon name="external" size={14} /></a>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  )}
+      </section>
+    )}
 
-  {sponsors.length > 0 && (
-    <section class="sp wrap" aria-labelledby="sponsors-title">
-      <div class="sp-head">
-        <h2 id="sponsors-title">رعاة الاحتفال</h2>
-      </div>
-      {tiers.filter((t) => sponsors.some((s) => s.tier === t.key)).map((t) => (
-        <div class="tier" style={`--c:${t.color}`}>
-          <h3>{t.name}</h3>
-          <ul class="logos" role="list">
-            {sponsors.filter((s) => s.tier === t.key).map((s) => {
-              const inner = (
-                <>
-                  {s.logo && <img src={s.logo} alt="" loading="lazy" />}
-                  <strong>{s.name}</strong>
-                  {s.about && <small>{s.about}</small>}
-                </>
-              );
-              return <li>{s.url ? <a class="logo-card" href={s.url} target="_blank" rel="noopener">{inner}</a> : <div class="logo-card">{inner}</div>}</li>;
-            })}
-          </ul>
-        </div>
-      ))}
-    </section>
-  )}
-
-  <section class="sp wrap" aria-label="شكر">
-    <div class="closing">
-      <p class="closing__big">شكراً لكل رعاتنا على دعمهم للمجموعة الحادية عشر في عيدها الـ74.</p>
+    <section class="wrap closing" aria-label="شكر">
+      <p class="closing__big">شكراً لكل من وقف بجانب المجموعة الحادية عشر في عيدها الـ74.</p>
       <p class="closing__small">تريد أن تكون معنا في المناسبة القادمة؟ <a href={contactUrl} target="_blank" rel="noopener">تواصل مع المجموعة</a></p>
-    </div>
-  </section>
+    </section>
+  </div>
+
   <script>
+    // Category filter for the ads.
+    const group = document.querySelector<HTMLElement>('[data-filters]');
+    if (group) {
+      const buttons = [...group.querySelectorAll<HTMLButtonElement>('button')];
+      const items = [...document.querySelectorAll<HTMLElement>('#ads [data-cat]:not(button)')];
+      buttons.forEach((b) => b.addEventListener('click', () => {
+        const cat = b.dataset.cat;
+        buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        items.forEach((el) => (el.hidden = !!cat && el.dataset.cat !== cat));
+      }));
+    }
+    // A credit link to a hidden ad clears the filter first.
+    document.querySelectorAll<HTMLAnchorElement>('.credits a, .stub a[href^="#ad-"]').forEach((a) => a.addEventListener('click', () => {
+      const target = document.querySelector<HTMLElement>(a.getAttribute('href')!);
+      if (target?.hidden) group?.querySelector<HTMLButtonElement>('button[data-cat=""]')?.click();
+    }));
+    // Copy an offer code.
     document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
       const label = btn.querySelector('span')!;
       const text = label.textContent;
@@ -353,7 +420,7 @@ const fmtDate = (iso: string) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { da
           const t = document.createElement('textarea'); t.value = code; document.body.append(t); t.select();
           try { document.execCommand('copy'); } finally { t.remove(); }
         }
-        label.textContent = 'تم النسخ ✓';
+        label.textContent = 'تم النسخ';
         setTimeout(() => (label.textContent = text), 1800);
       });
     });
