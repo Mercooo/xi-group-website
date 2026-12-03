@@ -4,7 +4,8 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [{ "source": "/t/:code", "destination": "/ticket" }],
-  "redirects": [{ "source": "/sponsors", "destination": "https://xi-group-website.vercel.app/sponsors", "permanent": false }],
+  "redirects": [{ "source": "/sponsors", "destination": "https://xi-group-website.vercel.app/sponsors", "permanent": false },
+    { "source": "/congrats", "destination": "https://xi-group-website.vercel.app/congrats", "permanent": false }],
   "headers": [
     { "source": "/_astro/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     {

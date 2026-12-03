@@ -636,6 +636,8 @@ strong, b { font-weight: 700; }
 .fest-band__text { flex: 1 1 280px; }
 .fest-band h2 { color: #fff; font-family: var(--display); font-size: clamp(1.4rem, 3vw, 1.9rem); }
 .fest-band p { margin: 4px 0 0; }
+/* The unit cards below are pulled up over the band; leave them room so they don't cover its text. */
+.fest-band:has(+ .home-units) { padding-bottom: calc(clamp(28px, 4vw, 40px) + clamp(40px, 6vw, 72px) + 6px); }
 .fest-band .btn-wrap { margin: 0; }
 .fest-band__cta { background: #c9a961; color: var(--ink); }
 .fest-band__cta:hover { background: #e8d7a8; color: var(--ink); }

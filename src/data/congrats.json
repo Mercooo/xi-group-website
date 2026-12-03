@@ -1,0 +1,19 @@
+{
+  "_help": "The 74th anniversary congratulations booklet (كراسة التهنئة). Page images live in public/congrats/ (p-NN.webp for the book, z/ for zoom, t/ for thumbnails). 'from' is the first page of each chapter.",
+  "title": "كراسة التهنئة",
+  "pages": 79,
+  "pdf": "/congrats/korasa-74.pdf",
+  "chapters": [
+    { "from": 1, "title": "الغلاف" },
+    { "from": 2, "title": "كلمات العيد" },
+    { "from": 5, "title": "تاريخ المجموعة" },
+    { "from": 7, "title": "تهاني القادة والأسر" },
+    { "from": 52, "title": "الرهوط" },
+    { "from": 60, "title": "المجموعات الشقيقة" },
+    { "from": 66, "title": "تسليم القيادة" },
+    { "from": 67, "title": "خطوبة وزواج" },
+    { "from": 72, "title": "مواليد جدد" },
+    { "from": 74, "title": "القادة والأعضاء" },
+    { "from": 79, "title": "شكراً" }
+  ]
+}

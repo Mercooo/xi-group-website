@@ -1,0 +1,22 @@
+---
+// The two 74th-anniversary pages, shown as tabs on a dark stage: the sponsors and the congratulations booklet.
+interface Props { current: 'sponsors' | 'congrats' }
+const { current } = Astro.props;
+const tabs = [
+  { key: 'sponsors', href: '/sponsors', label: 'الرعاة' },
+  { key: 'congrats', href: '/congrats', label: 'كراسة التهنئة' },
+] as const;
+---
+<nav class="ftabs" aria-label="صفحات عيد الـ74">
+  {tabs.map((t) => (
+    <a href={t.href} aria-current={t.key === current ? 'page' : undefined}>{t.label}</a>
+  ))}
+</nav>
+
+<style>
+  .ftabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgb(7 13 43 / 0.55); box-shadow: inset 0 0 0 1px rgb(243 223 162 / 0.45); backdrop-filter: blur(6px); }
+  .ftabs a { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 18px; border-radius: 999px; color: #f3dfa2; font-weight: 700; font-size: 0.9375rem; text-decoration: none; white-space: nowrap; }
+  .ftabs a:hover { background: rgb(243 223 162 / 0.12); color: #fff; }
+  .ftabs a[aria-current='page'] { background: linear-gradient(180deg, #f3dfa2, #d8b15a); color: #0b1640; }
+  .ftabs a:focus-visible { outline: 3px solid #f3dfa2; outline-offset: 2px; }
+</style>

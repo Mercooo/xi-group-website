@@ -1,7 +1,7 @@
 // Ticket page: /t/CODE. Shows the QR once the payment is verified, and keeps
 // checking while the receipt is in review.
 import QRCode from 'qrcode';
-import { SPONSORS_SHORT, SPONSORS_URL } from '../lib/site';
+import { CONGRATS_SHORT, SPONSORS_SHORT, SPONSORS_URL } from '../lib/site';
 import { reasonText } from '../lib/reasons';
 import { getTicket, rememberTicket, type SeatTicket, type Ticket } from './api';
 import { formatDate, formatDateTime, formatTime, lang, t } from './lang';
@@ -32,6 +32,7 @@ function view(name: string) {
   $('#tk-actions').hidden = name !== 'verified';
   // The sponsors link shows in every state: after booking, while waiting, and on the ticket.
   $('#offers').hidden = name === 'loading';
+  $('#congrats').hidden = name === 'loading';
 }
 
 function fill(field: string, value: string) {
@@ -247,23 +248,33 @@ async function drawTicket(tk: Ticket, seat: SeatTicket | null): Promise<HTMLCanv
   g.fillStyle = line; g.fillRect(0, ART_H, ART_W, 4);
   g.textBaseline = 'middle';
   g.textAlign = 'center';
-  const label = t('رعاة وعروض عيد الـ74', 'Our sponsors & their offers');
-  g.font = '700 32px "Cairo Variable", Cairo, sans-serif';
-  const lw = g.measureText(label).width;
-  g.font = '700 32px ui-monospace, Menlo, Consolas, monospace';
-  const uw = g.measureText(SPONSORS_SHORT).width;
-  const gap = 36, total = lw + gap + uw, mid = ART_H + 2 + STRIP_H / 2;
-  // Arabic reads right to left: label on the right, link on the left.
-  const labelX = ar ? ART_W / 2 + total / 2 - lw / 2 : ART_W / 2 - total / 2 + lw / 2;
-  const urlX = ar ? ART_W / 2 - total / 2 + uw / 2 : ART_W / 2 + total / 2 - uw / 2;
-  g.direction = ar ? 'rtl' : 'ltr';
-  g.font = '700 32px "Cairo Variable", Cairo, sans-serif';
-  g.fillStyle = '#f2d27e';
-  g.fillText(label, labelX, mid);
-  g.direction = 'ltr';
-  g.font = '700 32px ui-monospace, Menlo, Consolas, monospace';
-  g.fillStyle = '#ffffff';
-  g.fillText(SPONSORS_SHORT, urlX, mid);
+  // Two links, each in its own half: the sponsors and the congratulations booklet.
+  const mid = ART_H + 2 + STRIP_H / 2;
+  const items = [
+    { label: t('رعاة وعروض عيد الـ74', 'Sponsors & offers'), url: SPONSORS_SHORT },
+    { label: t('كراسة التهنئة', 'Congratulations booklet'), url: CONGRATS_SHORT },
+  ];
+  items.forEach((it, i) => {
+    // Arabic reads right to left, so the first item takes the right half.
+    const cxHalf = ar ? ART_W * (i === 0 ? 0.75 : 0.25) : ART_W * (i === 0 ? 0.25 : 0.75);
+    g.font = '700 29px "Cairo Variable", Cairo, sans-serif';
+    const lw = g.measureText(it.label).width;
+    g.font = '700 29px ui-monospace, Menlo, Consolas, monospace';
+    const uw = g.measureText(it.url).width;
+    const gap = 26, total = lw + gap + uw;
+    const labelX = ar ? cxHalf + total / 2 - lw / 2 : cxHalf - total / 2 + lw / 2;
+    const urlX = ar ? cxHalf - total / 2 + uw / 2 : cxHalf + total / 2 - uw / 2;
+    g.direction = ar ? 'rtl' : 'ltr';
+    g.font = '700 29px "Cairo Variable", Cairo, sans-serif';
+    g.fillStyle = '#f2d27e';
+    g.fillText(it.label, labelX, mid);
+    g.direction = 'ltr';
+    g.font = '700 29px ui-monospace, Menlo, Consolas, monospace';
+    g.fillStyle = '#ffffff';
+    g.fillText(it.url, urlX, mid);
+  });
+  g.fillStyle = 'rgba(242,210,126,.5)';
+  g.fillRect(ART_W / 2 - 1, ART_H + 18, 2, STRIP_H - 30);
   g.textBaseline = 'alphabetic';
   const cx = 1732; // centre of the stub
 

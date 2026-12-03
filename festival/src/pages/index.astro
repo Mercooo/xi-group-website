@@ -7,7 +7,7 @@ import '../styles/journey.css';
 import Base from '../layouts/Base.astro';
 import T from '../components/T.astro';
 import Icon from '../components/Icon.astro';
-import { UNITS, XI_SITE, SPONSORS_URL, FACEBOOK, INSTAGRAM } from '../lib/site';
+import { UNITS, XI_SITE, SPONSORS_URL, CONGRATS_URL, FACEBOOK, INSTAGRAM } from '../lib/site';
 
 // The clock ring around the medallion: 60 ticks and twelve Roman numerals.
 const NUMERALS = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
@@ -302,10 +302,11 @@ const PROGRAMME = [
     <section class="partners-sec" aria-labelledby="partners-title">
       <div class="wrap j-partners">
         <div>
-          <h2 id="partners-title" class="gold-title gold-title--sm"><T ar="رعاة عيد الـ74" en="The 74th’s sponsors" /></h2>
-          <p><T ar="تعرّف على رعاة الاحتفال وإعلاناتهم وعروضهم لأسر المجموعة." en="Meet the festival’s sponsors, their ads and their offers for the group’s families." /></p>
+          <h2 id="partners-title" class="gold-title gold-title--sm"><T ar="رعاة عيد الـ74 وكراسة التهنئة" en="Sponsors and the congratulations booklet" /></h2>
+          <p><T ar="تعرّف على رعاة الاحتفال وعروضهم لأسر المجموعة، واقرأ كراسة تهاني القادة والأسر بالعيد." en="Meet the festival’s sponsors and their offers, and read the leaders’ and families’ congratulations booklet." /></p>
         </div>
         <a class="jbtn jbtn--ghost" href={SPONSORS_URL} id="sponsors-link"><Icon name="gift" size={18} /><T ar="الرعاة والعروض" en="Sponsors & offers" /></a>
+        <a class="jbtn jbtn--ghost" href={CONGRATS_URL}><Icon name="book" size={18} /><T ar="كراسة التهنئة" en="Congratulations booklet" /></a>
       </div>
     </section>
   </main>

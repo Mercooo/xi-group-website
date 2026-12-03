@@ -1,0 +1,305 @@
+---
+// The 74th anniversary congratulations booklet (كراسة التهنئة), read as a real book:
+// pages turn with a swipe, a drag or the arrow keys; chapters and an index jump anywhere;
+// any page opens large for reading. Page images are in public/congrats/, data in src/data/congrats.json.
+import '@fontsource/aref-ruqaa/arabic-700.css';
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import FestTabs from '../components/FestTabs.astro';
+import book from '../data/congrats.json';
+
+const N = book.pages;
+const pad = (n: number) => String(n).padStart(2, '0');
+const pages = Array.from({ length: N }, (_, i) => i + 1);
+const chapters = book.chapters.map((c, i) => ({ ...c, to: (book.chapters[i + 1]?.from ?? N + 1) - 1 }));
+const chapterOf = (n: number) => chapters.findLast((c) => c.from <= n)!;
+const EAGER = 4; // pages loaded straight away; the rest load as the reader nears them
+---
+<Base title="كراسة التهنئة · عيد الـ74" description={`كراسة تهنئة عيد الـ74 للمجموعة الحادية عشر: ${N} صفحة من تهاني القادة والأسر والرهوط والمجموعات الشقيقة.`} image="/congrats/og.jpg">
+  <style>
+    .kb { --night: #0b1640; --gilt: #d8b15a; --gilt-light: #f3dfa2; --gilt-deep: #8a6a24; }
+    .kb-stage { position: relative; overflow: hidden; color: #fff; padding-bottom: clamp(28px, 5vw, 48px);
+      background:
+        radial-gradient(1.5px 1.5px at 9% 18%, rgb(255 255 255 / 0.7) 50%, transparent 51%),
+        radial-gradient(1px 1px at 24% 70%, rgb(255 255 255 / 0.5) 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 78% 14%, rgb(255 255 255 / 0.65) 50%, transparent 51%),
+        radial-gradient(1px 1px at 90% 62%, rgb(255 255 255 / 0.5) 50%, transparent 51%),
+        radial-gradient(1px 1px at 52% 8%, rgb(255 255 255 / 0.5) 50%, transparent 51%),
+        radial-gradient(70% 60% at 50% 55%, rgb(243 223 162 / 0.13), transparent 70%),
+        radial-gradient(130% 100% at 50% 120%, #1d2d77 0%, var(--night) 55%, #070d2b 100%);
+    }
+    .kb-stage::after { content: ''; position: absolute; inset: auto 0 0; height: 6px; background: linear-gradient(90deg, var(--gilt-deep), var(--gilt-light) 50%, var(--gilt-deep)); }
+    .kb-top { display: flex; justify-content: center; padding-top: 18px; }
+    .kb-head { text-align: center; margin: 8px auto 0; max-width: 74ch; padding-inline: 16px; }
+    .kb-head h1 { font-family: 'Aref Ruqaa', var(--display); font-weight: 700; font-size: clamp(2.3rem, 6vw, 3.5rem); line-height: 1.35;
+      background: linear-gradient(180deg, #fff6d8 10%, var(--gilt) 55%, #a8792a 95%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: var(--gilt-light);
+      filter: drop-shadow(0 4px 18px rgb(216 177 90 / 0.3)); }
+    .kb-head p { margin: 2px 0 0; color: rgb(255 255 255 / 0.8); line-height: 1.85; }
+
+    /* The book */
+    .kb-desk { position: relative; width: min(100% - 32px, 1280px); margin: clamp(14px, 2vw, 20px) auto 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+    .kb-book { width: min(100%, calc((100svh - 300px) * 2.52)); min-width: 0; margin-inline: auto; filter: drop-shadow(0 26px 40px rgb(0 0 0 / 0.55)); }
+    .kb-page { background: #0b1640; overflow: hidden; }
+    .kb-page img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+    .kb-side { display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 50%; background: rgb(243 223 162 / 0.12); color: var(--gilt-light); box-shadow: inset 0 0 0 1px rgb(243 223 162 / 0.4); cursor: pointer; }
+    .kb-side:hover:not(:disabled) { background: var(--gilt-light); color: var(--night); }
+    .kb-side:disabled { opacity: 0.3; cursor: default; }
+    @media (max-width: 760px) { .kb-desk { grid-template-columns: minmax(0, 1fr); } .kb-side { display: none; } .kb-book { width: 100%; } }
+
+    /* Under the book */
+    .kb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; width: min(100% - 32px, 1100px); margin: 18px auto 0; }
+    .kb-pager { display: inline-flex; align-items: center; gap: 6px; }
+    .kb-pager button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(243 223 162 / 0.12); color: var(--gilt-light); cursor: pointer; }
+    .kb-pager button:disabled { opacity: 0.3; cursor: default; }
+    .kb-count { min-width: 9.5em; text-align: center; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+    .kb-count small { display: block; color: var(--gilt-light); font-weight: 600; font-size: 0.8125rem; }
+    .kb-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .kb-tool { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 12px; background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16); color: #fff; font: inherit; font-weight: 700; font-size: 0.9375rem; text-decoration: none; cursor: pointer; }
+    .kb-tool:hover { background: var(--gilt-light); color: var(--night); }
+    .kb-tool svg { color: var(--gilt-light); }
+    .kb-tool:hover svg { color: var(--night); }
+    @media (min-width: 761px) { .kb-pager button { display: none; } }
+
+    .kb-chapters { display: flex; gap: 8px; width: min(100% - 32px, 1100px); margin: 18px auto 0; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+    @media (min-width: 900px) { .kb-chapters { flex-wrap: wrap; justify-content: center; overflow: visible; } }
+    .kb-chapters button { flex: none; min-height: 40px; padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 1px rgb(243 223 162 / 0.35); color: var(--gilt-light); font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer; white-space: nowrap; }
+    .kb-chapters button:hover { background: rgb(243 223 162 / 0.12); }
+    .kb-chapters button[aria-current='true'] { background: var(--gilt-light); color: var(--night); box-shadow: none; }
+    .kb :focus-visible { outline: 3px solid var(--gilt-light); outline-offset: 2px; }
+
+    /* Index of every page */
+    .kb-index { width: min(100% - 24px, 1100px); max-height: min(100% - 24px, 900px); padding: 0; border: 0; border-radius: 20px; background: #fff; color: var(--text); }
+    .kb-index::backdrop { background: rgb(7 13 43 / 0.8); }
+    .kb-index__head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; background: #fff; border-bottom: 1px solid var(--line); }
+    .kb-index__head h2 { font-size: 1.25rem; }
+    .kb-x { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #f1ece0; color: var(--ink); cursor: pointer; }
+    .kb-index__body { padding: 8px 18px 22px; }
+    .kb-index h3 { margin: 18px 0 10px; font-size: 1.05rem; color: var(--ink); }
+    .kb-index h3 small { color: var(--muted); font-weight: 500; margin-inline-start: 6px; }
+    .kb-thumbs { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+    .kb-thumbs button { display: grid; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.8125rem; cursor: pointer; text-align: center; }
+    .kb-thumbs img { width: 100%; height: auto; aspect-ratio: 1200 / 952; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); background: #0b1640; }
+    .kb-thumbs button:hover img, .kb-thumbs button[aria-current='true'] img { box-shadow: 0 0 0 3px var(--gilt); }
+
+    /* One page, large */
+    .kb-zoom { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #050a20; color: #fff; }
+    .kb-zoom[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+    .kb-zoom::backdrop { background: #050a20; }
+    .kb-zoom__bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+    .kb-zoom__bar span { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .kb-zoom__bar div { display: flex; gap: 8px; }
+    .kb-zoom__bar button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.12); color: #fff; cursor: pointer; }
+    .kb-zoom__view { overflow: auto; display: grid; place-items: center; padding: 0 10px 14px; overscroll-behavior: contain; }
+    .kb-zoom__view img { max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: 4px; cursor: zoom-in; }
+    .kb-zoom__view.is-big { place-items: start; }
+    .kb-zoom__view.is-big img { max-width: none; max-height: none; width: min(2000px, 220vw); cursor: zoom-out; }
+
+    .kb-fallback { display: none; }
+    @media (prefers-reduced-motion: reduce) { .kb-tool, .kb-side { transition: none; } }
+  </style>
+  <noscript><style>.kb-desk, .kb-bar, .kb-chapters { display: none !important; } .kb-fallback { display: grid !important; }</style></noscript>
+
+  <div class="kb">
+    <section class="kb-stage" aria-labelledby="kb-title">
+      <div class="kb-top"><FestTabs current="congrats" /></div>
+      <header class="kb-head">
+        <h1 id="kb-title">{book.title}</h1>
+        <p>تهاني القادة والأسر والرهوط والمجموعات الشقيقة بعيد المجموعة الـ74، في {N} صفحة. اسحب الصفحة أو اضغط الأسهم لتقليبها.</p>
+      </header>
+
+      <div class="kb-desk" dir="ltr">
+        <button class="kb-side" type="button" data-prev aria-label="الصفحة السابقة"><Icon name="arrow-next" size={26} /></button>
+        <div class="kb-book" id="book" aria-label={`${book.title}، ${N} صفحة`}>
+          {pages.map((n) => (
+            <div class="kb-page" data-density={n === 1 || n === N ? 'hard' : 'soft'}>
+              <img
+                src={n <= EAGER ? `/congrats/p-${pad(n)}.webp` : undefined}
+                data-src={`/congrats/p-${pad(n)}.webp`}
+                width="1200" height="952" decoding="async" draggable="false"
+                alt={`صفحة ${n} من ${book.title}: ${chapterOf(n).title}`} />
+            </div>
+          ))}
+        </div>
+        <button class="kb-side" type="button" data-next aria-label="الصفحة التالية"><Icon name="arrow-prev" size={26} /></button>
+      </div>
+
+      <div class="kb-bar">
+        <div class="kb-pager" dir="ltr">
+          <button type="button" data-prev aria-label="الصفحة السابقة"><Icon name="arrow-next" size={20} /></button>
+          <p class="kb-count" dir="rtl" aria-live="polite"><span data-count>صفحة 1 من {N}</span><small data-chapter>{chapters[0].title}</small></p>
+          <button type="button" data-next aria-label="الصفحة التالية"><Icon name="arrow-prev" size={20} /></button>
+        </div>
+        <div class="kb-tools">
+          <button class="kb-tool" type="button" data-open-index><Icon name="grid" size={18} /> كل الصفحات</button>
+          <button class="kb-tool" type="button" data-open-zoom><Icon name="zoom" size={18} /> تكبير الصفحة</button>
+          <button class="kb-tool" type="button" data-fullscreen hidden><Icon name="expand" size={18} /> ملء الشاشة</button>
+          <a class="kb-tool" href={book.pdf} download="korasa-74.pdf"><Icon name="download" size={18} /> تحميل PDF</a>
+          <button class="kb-tool" type="button" data-share><Icon name="share" size={18} /> <span>مشاركة</span></button>
+        </div>
+      </div>
+
+      <nav class="kb-chapters" aria-label="فصول الكراسة">
+        {chapters.map((c) => <button type="button" data-goto={c.from} aria-current="false">{c.title}</button>)}
+      </nav>
+
+      <ul class="kb-fallback kb-thumbs wrap" role="list" style="margin-top:20px">
+        {pages.map((n) => <li><a href={`/congrats/z/p-${pad(n)}.webp`}><img src={`/congrats/t/p-${pad(n)}.webp`} alt={`صفحة ${n}`} loading="lazy" /></a></li>)}
+      </ul>
+    </section>
+
+    <dialog class="kb-index" aria-labelledby="kb-index-title">
+      <div class="kb-index__head">
+        <h2 id="kb-index-title">كل صفحات الكراسة</h2>
+        <button class="kb-x" type="button" data-close aria-label="إغلاق"><Icon name="close" size={20} /></button>
+      </div>
+      <div class="kb-index__body">
+        {chapters.map((c) => (
+          <section>
+            <h3>{c.title}<small>{c.from === c.to ? `صفحة ${c.from}` : `من صفحة ${c.from} إلى ${c.to}`}</small></h3>
+            <ul class="kb-thumbs" role="list">
+              {pages.filter((n) => n >= c.from && n <= c.to).map((n) => (
+                <li><button type="button" data-goto={n} aria-current="false"><img src={`/congrats/t/p-${pad(n)}.webp`} width="320" height="254" alt="" loading="lazy" /><span>صفحة {n}</span></button></li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </dialog>
+
+    <dialog class="kb-zoom" aria-label="الصفحة مكبّرة">
+      <div class="kb-zoom__bar">
+        <span data-zoom-count></span>
+        <div dir="ltr">
+          <button type="button" data-zoom-prev aria-label="الصفحة السابقة"><Icon name="arrow-next" size={20} /></button>
+          <button type="button" data-zoom-next aria-label="الصفحة التالية"><Icon name="arrow-prev" size={20} /></button>
+          <button type="button" data-close aria-label="إغلاق"><Icon name="close" size={20} /></button>
+        </div>
+      </div>
+      <div class="kb-zoom__view"><img alt="" /></div>
+    </dialog>
+  </div>
+
+  <script>
+    import { PageFlip } from 'page-flip';
+
+    const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document) => [...root.querySelectorAll<T>(s)];
+    const bookEl = $('#book');
+    const pageEls = $$('.kb-page', bookEl);
+    const N = pageEls.length;
+    const chapterBtns = $$<HTMLButtonElement>('.kb-chapters [data-goto]');
+    const chapterStarts = chapterBtns.map((b) => Number(b.dataset.goto));
+    const chapterAt = (n: number) => { let i = 0; chapterStarts.forEach((s, k) => { if (s <= n) i = k; }); return i; };
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fromHash = Number((location.hash.match(/^#p(\d+)$/) || [])[1]) || 1;
+    const start = Math.min(Math.max(fromHash, 1), N) - 1;
+
+    // Load the pages around the one being read; the rest wait until the reader gets near.
+    const load = (i: number) => {
+      for (let k = i - 2; k <= i + 5; k++) {
+        const img = pageEls[k]?.querySelector('img');
+        if (img && !img.getAttribute('src') && img.dataset.src) img.src = img.dataset.src;
+      }
+    };
+    load(start);
+
+    const pf = new PageFlip(bookEl, {
+      width: 600, height: 476, size: 'stretch' as any,
+      minWidth: 250, maxWidth: 760, minHeight: 198, maxHeight: 603,
+      showCover: true, usePortrait: true, mobileScrollSupport: true,
+      maxShadowOpacity: 0.45, flippingTime: reduce ? 1 : 750, startPage: start, autoSize: true,
+    });
+    pf.loadFromHTML(pageEls);
+
+    const current = () => pf.getCurrentPageIndex();
+    const isSpread = () => pf.getOrientation() === 'landscape';
+    function update() {
+      const i = current();
+      load(i);
+      const n = i + 1;
+      // In a spread, two pages show at once (the covers show alone).
+      const two = isSpread() && n > 1 && n < N;
+      $('[data-count]').textContent = two ? `صفحتا ${n} و${n + 1} من ${N}` : `صفحة ${n} من ${N}`;
+      const ci = chapterAt(two ? n + 1 : n);
+      $('[data-chapter]').textContent = chapterBtns[ci].textContent;
+      chapterBtns.forEach((b, k) => b.setAttribute('aria-current', String(k === ci)));
+      $$<HTMLButtonElement>('[data-prev]').forEach((b) => (b.disabled = i <= 0));
+      $$<HTMLButtonElement>('[data-next]').forEach((b) => (b.disabled = i >= N - (isSpread() ? 2 : 1)));
+      history.replaceState(null, '', n > 1 ? `#p${n}` : location.pathname);
+    }
+    pf.on('flip', update);
+    pf.on('changeOrientation', update);
+    update();
+
+    const go = (n: number) => {
+      pf.turnToPage(Math.min(Math.max(n, 1), N) - 1);
+      update();
+      // Bring the book back into view when the jump came from further down the page.
+      const r = bookEl.getBoundingClientRect();
+      if (r.top < 60 || r.bottom > innerHeight) bookEl.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    };
+    $$('[data-prev]').forEach((b) => b.addEventListener('click', () => pf.flipPrev()));
+    $$('[data-next]').forEach((b) => b.addEventListener('click', () => pf.flipNext()));
+    chapterBtns.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.goto))));
+
+    // Keyboard: the arrows turn pages the way the book opens (left to right).
+    document.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); pf.flipNext(); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); pf.flipPrev(); }
+    });
+
+    // Index of all pages.
+    const index = $<HTMLDialogElement>('.kb-index');
+    $('[data-open-index]').addEventListener('click', () => {
+      const n = current() + 1;
+      $$('[data-goto]', index).forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.goto) === n)));
+      index.showModal();
+      index.querySelector(`[data-goto="${n}"]`)?.scrollIntoView({ block: 'center' });
+    });
+    $$('[data-goto]', index).forEach((b) => b.addEventListener('click', () => { index.close(); go(Number(b.dataset.goto)); }));
+
+    // One page, large, for reading names.
+    const zoom = $<HTMLDialogElement>('.kb-zoom');
+    const zView = $('.kb-zoom__view', zoom);
+    const zImg = $<HTMLImageElement>('img', zoom);
+    let zAt = 1;
+    const showZoom = (n: number) => {
+      zAt = Math.min(Math.max(n, 1), N);
+      zView.classList.remove('is-big');
+      zImg.src = `/congrats/z/p-${String(zAt).padStart(2, '0')}.webp`;
+      zImg.alt = `صفحة ${zAt}`;
+      $('[data-zoom-count]', zoom).textContent = `صفحة ${zAt} من ${N}`;
+    };
+    $('[data-open-zoom]').addEventListener('click', () => { showZoom(current() + 1); zoom.showModal(); });
+    $('[data-zoom-prev]', zoom).addEventListener('click', () => showZoom(zAt - 1));
+    $('[data-zoom-next]', zoom).addEventListener('click', () => showZoom(zAt + 1));
+    zImg.addEventListener('click', () => zView.classList.toggle('is-big'));
+    zoom.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') showZoom(zAt + 1);
+      if (e.key === 'ArrowLeft') showZoom(zAt - 1);
+    });
+    zoom.addEventListener('close', () => { if (zAt - 1 !== current()) go(zAt); });
+    $$('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog')!.close()));
+    $$<HTMLDialogElement>('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+
+    // Full screen where the browser allows it (not on iPhone).
+    const fsBtn = $<HTMLButtonElement>('[data-fullscreen]');
+    const stage = $('.kb-stage');
+    if (document.fullscreenEnabled) {
+      fsBtn.hidden = false;
+      fsBtn.addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen()));
+    }
+
+    // Share the page the reader is on.
+    const shareBtn = $('[data-share]');
+    shareBtn.addEventListener('click', async () => {
+      const url = location.href;
+      if (navigator.share) { try { await navigator.share({ title: document.title, url }); } catch {} return; }
+      try { await navigator.clipboard.writeText(url); } catch {}
+      const label = shareBtn.querySelector('span')!;
+      label.textContent = 'تم نسخ الرابط';
+      setTimeout(() => (label.textContent = 'مشاركة'), 1800);
+    });
+  </script>
+</Base>

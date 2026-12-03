@@ -5,6 +5,7 @@
 import '@fontsource/aref-ruqaa/arabic-700.css';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
+import FestTabs from '../components/FestTabs.astro';
 import data from '../data/sponsors.json';
 
 interface Sponsor { name: string; tier: string; logo?: string; url?: string; about?: string }
@@ -78,6 +79,7 @@ const offerLabel = offerCount === 1 ? 'عرض لأسر المجموعة' : offer
     .stage h1 { font-family: var(--ruqaa); font-weight: 700; font-size: clamp(2.7rem, 9vw, 5.4rem); line-height: 1.5; color: var(--gilt-light);
       background: linear-gradient(180deg, #fff6d8 10%, var(--gilt) 55%, #a8792a 95%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
       filter: drop-shadow(0 4px 18px rgb(216 177 90 / 0.35)); }
+    .stage__tabs { display: flex; justify-content: center; margin-bottom: 10px; }
     .stage__lede { margin: 6px auto 0; max-width: 48ch; color: rgb(255 255 255 / 0.84); font-size: clamp(1rem, 2.2vw, 1.15rem); line-height: 1.9; }
     .credits { list-style: none; padding: 0; margin: clamp(22px, 4vw, 34px) auto 0; max-width: 62ch; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; row-gap: 4px; }
     .credits li { display: inline-flex; align-items: baseline; }
@@ -202,6 +204,7 @@ const offerLabel = offerCount === 1 ? 'عرض لأسر المجموعة' : offer
       <span class="stage__curtain stage__curtain--l" aria-hidden="true"></span>
       <span class="stage__curtain stage__curtain--r" aria-hidden="true"></span>
       <div class="stage__in">
+        <div class="stage__tabs"><FestTabs current="sponsors" /></div>
         <h1 id="sp-title">شكراً لرعاتنا</h1>
         <p class="stage__lede">في عيدها الـ74، تشكر المجموعة الحادية عشر أصدقاءها وأسرها وقادتها الذين دعموا الاحتفال. تعرّف عليهم وادعمهم، كما دعموا الكشافة.</p>
         {ads.length > 0 && (
