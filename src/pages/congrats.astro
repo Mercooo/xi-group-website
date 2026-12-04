@@ -38,13 +38,15 @@ const EAGER = 4; // pages loaded straight away; the rest load as the reader near
 
     /* The book */
     .kb-desk { position: relative; width: min(100% - 32px, 1280px); margin: clamp(14px, 2vw, 20px) auto 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
-    .kb-book { width: min(100%, calc((100svh - 300px) * 2.52)); min-width: 0; margin-inline: auto; filter: drop-shadow(0 26px 40px rgb(0 0 0 / 0.55)); }
+    /* the pages are square: an open spread is twice as wide as it is tall */
+    .kb-bookwrap { width: min(100%, max(560px, calc((100svh - 340px) * 2))); min-width: 0; margin-inline: auto; }
+    .kb-book { width: 100%; min-width: 0; filter: drop-shadow(0 26px 40px rgb(0 0 0 / 0.55)); }
     .kb-page { background: #0b1640; overflow: hidden; }
     .kb-page img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
     .kb-side { display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 50%; background: rgb(243 223 162 / 0.12); color: var(--gilt-light); box-shadow: inset 0 0 0 1px rgb(243 223 162 / 0.4); cursor: pointer; }
     .kb-side:hover:not(:disabled) { background: var(--gilt-light); color: var(--night); }
     .kb-side:disabled { opacity: 0.3; cursor: default; }
-    @media (max-width: 760px) { .kb-desk { grid-template-columns: minmax(0, 1fr); } .kb-side { display: none; } .kb-book { width: 100%; } }
+    @media (max-width: 760px) { .kb-desk { grid-template-columns: minmax(0, 1fr); } .kb-side { display: none; } .kb-bookwrap { width: 100%; } }
 
     /* Under the book */
     .kb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; width: min(100% - 32px, 1100px); margin: 18px auto 0; }
@@ -78,7 +80,7 @@ const EAGER = 4; // pages loaded straight away; the rest load as the reader near
     .kb-index h3 small { color: var(--muted); font-weight: 500; margin-inline-start: 6px; }
     .kb-thumbs { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
     .kb-thumbs button { display: grid; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.8125rem; cursor: pointer; text-align: center; }
-    .kb-thumbs img { width: 100%; height: auto; aspect-ratio: 1200 / 952; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); background: #0b1640; }
+    .kb-thumbs img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); background: #0b1640; }
     .kb-thumbs button:hover img, .kb-thumbs button[aria-current='true'] img { box-shadow: 0 0 0 3px var(--gilt); }
 
     /* One page, large */
@@ -109,17 +111,17 @@ const EAGER = 4; // pages loaded straight away; the rest load as the reader near
 
       <div class="kb-desk" dir="ltr">
         <button class="kb-side" type="button" data-prev aria-label="الصفحة السابقة"><Icon name="arrow-next" size={26} /></button>
-        <div class="kb-book" id="book" aria-label={`${book.title}، ${N} صفحة`}>
+        <div class="kb-bookwrap"><div class="kb-book" id="book" aria-label={`${book.title}، ${N} صفحة`}>
           {pages.map((n) => (
             <div class="kb-page" data-density={n === 1 || n === N ? 'hard' : 'soft'}>
               <img
                 src={n <= EAGER ? `/congrats/p-${pad(n)}.webp` : undefined}
                 data-src={`/congrats/p-${pad(n)}.webp`}
-                width="1200" height="952" decoding="async" draggable="false"
+                width="1200" height="1200" decoding="async" draggable="false"
                 alt={`صفحة ${n} من ${book.title}: ${chapterOf(n).title}`} />
             </div>
           ))}
-        </div>
+        </div></div>
         <button class="kb-side" type="button" data-next aria-label="الصفحة التالية"><Icon name="arrow-prev" size={26} /></button>
       </div>
 
@@ -158,7 +160,7 @@ const EAGER = 4; // pages loaded straight away; the rest load as the reader near
             <h3>{c.title}<small>{c.from === c.to ? `صفحة ${c.from}` : `من صفحة ${c.from} إلى ${c.to}`}</small></h3>
             <ul class="kb-thumbs" role="list">
               {pages.filter((n) => n >= c.from && n <= c.to).map((n) => (
-                <li><button type="button" data-goto={n} aria-current="false"><img src={`/congrats/t/p-${pad(n)}.webp`} width="320" height="254" alt="" loading="lazy" /><span>صفحة {n}</span></button></li>
+                <li><button type="button" data-goto={n} aria-current="false"><img src={`/congrats/t/p-${pad(n)}.webp`} width="320" height="320" alt="" loading="lazy" /><span>صفحة {n}</span></button></li>
               ))}
             </ul>
           </section>
@@ -204,8 +206,8 @@ const EAGER = 4; // pages loaded straight away; the rest load as the reader near
     load(start);
 
     const pf = new PageFlip(bookEl, {
-      width: 600, height: 476, size: 'stretch' as any,
-      minWidth: 250, maxWidth: 760, minHeight: 198, maxHeight: 603,
+      width: 600, height: 600, size: 'stretch' as any,
+      minWidth: 240, maxWidth: 720, minHeight: 240, maxHeight: 720,
       showCover: true, usePortrait: true, mobileScrollSupport: true,
       maxShadowOpacity: 0.45, flippingTime: reduce ? 1 : 750, startPage: start, autoSize: true,
     });
