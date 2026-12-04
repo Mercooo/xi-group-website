@@ -97,12 +97,33 @@ const EAGER = 4; // pages loaded straight away; the rest load as the reader near
     .kb-zoom__view.is-big img { max-width: none; max-height: none; width: min(2000px, 220vw); cursor: zoom-out; }
 
     .kb-fallback { display: none; }
+
+    /* Reading mode: the book alone on the dark stage, filling the screen on any phone or computer. */
+    .kb-exit { display: none; }
+    html.kb-lock, html.kb-lock body { overflow: hidden; }
+    html.kb-lock .xc-launch { display: none; }
+    .kb.is-reading .kb-stage { position: fixed; inset: 0; z-index: 1000; height: 100dvh; padding: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+    .kb.is-reading .kb-stage::after { display: none; }
+    .kb.is-reading :is(.kb-top, .kb-head, .kb-chapters, .kb-tools) { display: none; }
+    .kb.is-reading .kb-desk { margin: 0 auto; width: min(100% - 16px, 1600px); }
+    .kb.is-reading .kb-bookwrap { width: min(100%, calc((100dvh - 120px) * 2)); }
+    .kb.is-reading .kb-bar { margin: 0 auto; }
+    .kb.is-reading .kb-pager button { display: grid; }
+    .kb.is-reading .kb-exit { position: absolute; top: max(10px, env(safe-area-inset-top)); inset-inline-end: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 999px; background: rgb(255 255 255 / 0.12); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .kb.is-reading .kb-exit:hover { background: var(--gilt-light); color: var(--night); }
+    /* phone held sideways: little height, so the book takes nearly all of it */
+    @media (max-height: 500px) { .kb.is-reading .kb-bookwrap { width: min(100%, calc((100dvh - 100px) * 2)); } .kb.is-reading .kb-stage { gap: 2px; } .kb.is-reading .kb-pager button { width: 38px; height: 38px; } }
+    @media (max-width: 760px) and (orientation: portrait) {
+      .kb.is-reading .kb-bookwrap { width: min(100%, calc(100dvh - 190px)); }
+      .kb.is-reading .kb-stage { padding-top: 56px; }
+    }
     @media (prefers-reduced-motion: reduce) { .kb-tool, .kb-side { transition: none; } }
   </style>
   <noscript><style>.kb-desk, .kb-bar, .kb-chapters { display: none !important; } .kb-fallback { display: grid !important; }</style></noscript>
 
   <div class="kb">
     <section class="kb-stage" aria-labelledby="kb-title">
+      <button class="kb-exit" type="button" data-exit><Icon name="close" size={18} /> خروج</button>
       <div class="kb-top"><FestTabs current="congrats" /></div>
       <header class="kb-head">
         <h1 id="kb-title">{book.title}</h1>
@@ -134,7 +155,7 @@ const EAGER = 4; // pages loaded straight away; the rest load as the reader near
         <div class="kb-tools">
           <button class="kb-tool" type="button" data-open-index><Icon name="grid" size={18} /> كل الصفحات</button>
           <button class="kb-tool" type="button" data-open-zoom><Icon name="zoom" size={18} /> تكبير الصفحة</button>
-          <button class="kb-tool" type="button" data-fullscreen hidden><Icon name="expand" size={18} /> ملء الشاشة</button>
+          <button class="kb-tool" type="button" data-fullscreen aria-pressed="false"><Icon name="expand" size={18} /> ملء الشاشة</button>
           <a class="kb-tool" href={book.pdf} download="korasa-74.pdf"><Icon name="download" size={18} /> تحميل PDF</a>
           <button class="kb-tool" type="button" data-share><Icon name="share" size={18} /> <span>مشاركة</span></button>
         </div>
@@ -227,7 +248,7 @@ const EAGER = 4; // pages loaded straight away; the rest load as the reader near
       chapterBtns.forEach((b, k) => b.setAttribute('aria-current', String(k === ci)));
       $$<HTMLButtonElement>('[data-prev]').forEach((b) => (b.disabled = i <= 0));
       $$<HTMLButtonElement>('[data-next]').forEach((b) => (b.disabled = i >= N - (isSpread() ? 2 : 1)));
-      history.replaceState(null, '', n > 1 ? `#p${n}` : location.pathname);
+      history.replaceState(history.state, '', n > 1 ? `#p${n}` : location.pathname);
     }
     pf.on('flip', update);
     pf.on('changeOrientation', update);
@@ -285,13 +306,38 @@ const EAGER = 4; // pages loaded straight away; the rest load as the reader near
     $$('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog')!.close()));
     $$<HTMLDialogElement>('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
 
-    // Full screen where the browser allows it (not on iPhone).
+    // Full screen: a reading mode that fills the screen everywhere (iPhone and in-app browsers
+    // block the browser's own fullscreen), plus real fullscreen where the browser allows it.
+    const kb = $('.kb');
     const fsBtn = $<HTMLButtonElement>('[data-fullscreen]');
-    const stage = $('.kb-stage');
-    if (document.fullscreenEnabled) {
-      fsBtn.hidden = false;
-      fsBtn.addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen()));
+    const relayout = () => requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); try { (pf as any).update(); } catch {} update(); });
+    const reading = () => kb.classList.contains('is-reading');
+    function enterReading() {
+      if (reading()) return;
+      kb.classList.add('is-reading');
+      document.documentElement.classList.add('kb-lock');
+      fsBtn.setAttribute('aria-pressed', 'true');
+      history.pushState({ kbReading: true }, '', location.href);
+      if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      relayout();
+      $<HTMLButtonElement>('[data-exit]').focus();
     }
+    function leaveReading(fromHistory = false) {
+      if (!reading()) return;
+      kb.classList.remove('is-reading');
+      document.documentElement.classList.remove('kb-lock');
+      fsBtn.setAttribute('aria-pressed', 'false');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      if (!fromHistory && history.state?.kbReading) history.back();
+      relayout();
+      fsBtn.focus();
+    }
+    fsBtn.addEventListener('click', enterReading);
+    $('[data-exit]').addEventListener('click', () => leaveReading());
+    // The phone's back gesture and Escape close reading mode instead of leaving the page.
+    window.addEventListener('popstate', () => leaveReading(true));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && reading() && !document.querySelector('dialog[open]')) leaveReading(); });
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && reading()) leaveReading(); });
 
     // Share the page the reader is on.
     const shareBtn = $('[data-share]');
