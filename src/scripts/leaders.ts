@@ -1,4 +1,6 @@
 // سجل الأعضاء: the leaders' members system. Talks to the xi-members Edge Function.
+import { downloadUnitXlsx } from './members-xlsx';
+
 const API = 'https://ckuiiqfdlvtcfleglqce.supabase.co/functions/v1/xi-members';
 const KEY_STORE = 'xi-leaders-key';
 
@@ -445,23 +447,15 @@ function upsert(list: Member[]) {
   renderUnits(); render();
 }
 
-// ---------- CSV export (opens in Excel, Arabic safe) ----------
-function exportCsv(list: Member[]) {
-  const cols: [string, (m: Member) => unknown][] = [
-    ['المجموعة', (m) => m.group_name], ['الاسم رباعي', (m) => m.full_name], ['الرتبة', (m) => m.rank], ['تاريخ الميلاد', (m) => m.birth_date], ['السن', (m) => ageText(m)],
-    ...unit.stages.map((s) => [s.ar, (m: Member) => { const p = m.progress?.[`${unit.key}.${s.key}`]; return p ? (p.state === 'done' ? `تم${p.date ? ' ' + p.date : ''}` : 'جاري') : ''; }] as [string, (m: Member) => unknown]),
-    ['استلم الفولار', (m) => (m.has_scarf ? 'نعم' : 'لا')], ['استلم القميص', (m) => (m.has_shirt ? 'نعم' : 'لا')], ['عدد الشارات', (m) => m.badges],
-    ...(unit.next_unit ? [[`موعد الانتقال إلى ${nextUnitName()}`, (m: Member) => { const mi = moveInfo(m); return mi ? mi.at.toISOString().slice(0, 10) : ''; }] as [string, (m: Member) => unknown]] : []),
-    ['الرقم القومي', (m) => m.national_id], ['فصيلة الدم', (m) => m.blood_type], ['العنوان', (m) => m.address], ['رقم المحمول', (m) => m.mobile], ['الرقم الأرضي', (m) => m.landline],
-    ['المدرسة', (m) => m.school], ['البريد', (m) => m.email], ['ملاحظات صحية', (m) => m.health_notes], ['تاريخ الانضمام', (m) => m.joined_on],
-    ['اسم الأب', (m) => m.father_name], ['وظيفة الأب', (m) => m.father_job], ['محمول الأب', (m) => m.father_mobile],
-    ['اسم الأم', (m) => m.mother_name], ['وظيفة الأم', (m) => m.mother_job], ['محمول الأم', (m) => m.mother_mobile], ['ملاحظات القادة', (m) => m.notes],
-    ['رابط ولي الأمر', (m) => familyLink(m)],
-  ];
-  const cell = (v: unknown) => { const s = String(v ?? ''); return /[",\n]/.test(s) || /^0\d/.test(s) ? `"${(/^0\d/.test(s) ? '\t' : '') + s.replace(/"/g, '""')}"` : s; };
-  const csv = '﻿' + [cols.map((c) => c[0]).join(','), ...list.map((m) => cols.map((c) => cell(c[1](m))).join(','))].join('\r\n');
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: `${unit.name_ar}-${new Date().toISOString().slice(0, 10)}.csv` });
-  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+// ---------- Excel export (same layout as the unit's original sheet) ----------
+async function exportXlsx(list: Member[], label?: string) {
+  const btn = $<HTMLButtonElement>('#lx-export');
+  btn.disabled = true; const old = btn.textContent; btn.textContent = 'جاري التجهيز…';
+  try {
+    const r = await downloadUnitXlsx(unit, list, { label });
+    toast(`تم تنزيل ملف Excel: ${r.active} عضو${r.archived ? ` و${r.archived} في الأرشيف` : ''}.`);
+  } catch { toast('تعذّر تجهيز ملف Excel. حاول مرة أخرى.'); }
+  finally { btn.disabled = false; btn.textContent = old; }
 }
 
 // ---------- events ----------
@@ -480,7 +474,7 @@ let qTimer = 0;
 $<HTMLInputElement>('#lx-q').addEventListener('input', (e) => { clearTimeout(qTimer); qTimer = window.setTimeout(() => { f.q = (e.target as HTMLInputElement).value; renderActive(); renderView(); }, 120); });
 $$<HTMLButtonElement>('.lx-seg button').forEach((b) => b.addEventListener('click', () => { view = b.dataset.view as 'list' | 'board'; renderView(); }));
 $('#lx-add').addEventListener('click', () => openMember(null));
-$('#lx-export').addEventListener('click', () => { exportCsv(visible()); toast('تم تجهيز ملف Excel.'); });
+$('#lx-export').addEventListener('click', () => exportXlsx(members));
 
 $('#lx-kpis').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-kpi]'); if (!b) return;
@@ -533,7 +527,7 @@ $('#lx-bulk').addEventListener('click', (e) => {
   const done = (j: any, msg: string) => { upsert(j.members); toast(msg); };
   switch (b.dataset.bulk) {
     case 'clear': selected.clear(); render(); break;
-    case 'export': exportCsv(members.filter((m) => selected.has(m.id))); break;
+    case 'export': exportXlsx(members.filter((m) => selected.has(m.id)), `${n} محدد`); break;
     case 'stage':
       if (!unit.stages.length) return toast('لا توجد مراحل لهذه الوحدة.');
       modal(`<h3>تسجيل مرحلة لـ ${n} ${n > 10 ? 'عضو' : 'أعضاء'}</h3><label class="lx-field"><span>المرحلة</span><select name="stage">${unit.stages.map((s) => `<option value="${s.key}">${esc(s.ar)}</option>`).join('')}</select></label><label class="lx-field"><span>الحالة</span><select name="state"><option value="done">تم</option><option value="doing">جاري</option><option value="none">لم يبدأ</option></select></label><label class="lx-field"><span>تاريخ الإتمام</span><input type="date" name="date" value="${new Date().toISOString().slice(0, 10)}" max="${new Date().toISOString().slice(0, 10)}"/><small>يُستخدم فقط عند اختيار «تم»</small></label>`,
