@@ -154,8 +154,8 @@ const offerLabel = offerCount === 1 ? 'عرض لأسر المجموعة' : offer
     .act:hover { background: var(--ink); color: #fff; }
     .act--call { background: var(--ink); color: #fff; }
     .act--call:hover { background: var(--gilt); color: var(--night); }
-    .act--wa { background: #1faa59; color: #fff; }
-    .act--wa:hover { background: #168a47; color: #fff; }
+    .act--wa { background: #137a3e; color: #fff; }
+    .act--wa:hover { background: #0f6332; color: #fff; }
     .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 
     .cols { columns: 3 300px; column-gap: 22px; }
@@ -274,6 +274,7 @@ const offerLabel = offerCount === 1 ? 'عرض لأسر المجموعة' : offer
               <div class="filters" role="group" aria-label="تصفية الإعلانات" data-filters>
                 <button type="button" aria-pressed="true" data-cat="">الكل<span>{ads.length}</span></button>
                 {usedCats.map((c) => <button type="button" aria-pressed="false" data-cat={c.key}>{c.name}<span>{ads.filter((a) => a.cat === c.key).length}</span></button>)}
+                <p class="visually-hidden" role="status" data-filter-status></p>
               </div>
             )}
           </div>
@@ -406,6 +407,9 @@ const offerLabel = offerCount === 1 ? 'عرض لأسر المجموعة' : offer
         const cat = b.dataset.cat;
         buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         items.forEach((el) => (el.hidden = !!cat && el.dataset.cat !== cat));
+        const shown = items.filter((el) => !el.hidden).length;
+        const st = group.querySelector('[data-filter-status]');
+        if (st) st.textContent = `يظهر ${shown} من ${items.length} إعلان`;
       }));
     }
     // A credit link to a hidden ad clears the filter first.

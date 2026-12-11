@@ -59,6 +59,7 @@ const ext = (href?: string) => !!href && /^(https?:)?\/\//.test(href);
   <div class="ratio" style={`--ratio:${b.ratio}%`}>
     <iframe src={b.src} title={b.title || 'ملف مضمن'} loading="lazy" allow="autoplay; fullscreen" allowfullscreen></iframe>
   </div>
+  <p class="embed-open"><a href={b.src} target="_blank" rel="noopener">فتح {b.title || 'الملف'} في صفحة كاملة <span aria-hidden="true">↗</span></a></p>
 )}
 
 {b.type === 'carousel' && (

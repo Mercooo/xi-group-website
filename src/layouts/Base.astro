@@ -53,8 +53,10 @@ const ogImage = ogSource ? new URL(ogSource, Astro.site).toString() : null;
       // Mobile drawer
       const drawer = document.getElementById('drawer')!;
       const opener = document.querySelector<HTMLButtonElement>('[data-menu-open]')!;
+      const behind = () => [...document.body.children].filter((el) => el !== drawer && el.tagName !== 'SCRIPT' && !el.contains(drawer)) as HTMLElement[];
       const open = () => {
         drawer.hidden = false;
+        behind().forEach((el) => (el.inert = true));
         requestAnimationFrame(() => drawer.classList.add('is-open'));
         opener.setAttribute('aria-expanded', 'true');
         document.body.style.overflow = 'hidden';
@@ -62,6 +64,7 @@ const ogImage = ogSource ? new URL(ogSource, Astro.site).toString() : null;
       };
       const close = () => {
         drawer.classList.remove('is-open');
+        behind().forEach((el) => (el.inert = false));
         opener.setAttribute('aria-expanded', 'false');
         document.body.style.overflow = '';
         setTimeout(() => (drawer.hidden = true), 200);
@@ -103,6 +106,7 @@ const ogImage = ogSource ? new URL(ogSource, Astro.site).toString() : null;
         const show = (i: number) => {
           at = (i + zoomables.length) % zoomables.length;
           img.src = zoomables[at].href;
+          img.alt = zoomables[at].querySelector('img')?.alt || zoomables[at].getAttribute('aria-label') || '';
           if (count) count.textContent = `${at + 1} / ${zoomables.length}`;
         };
         zoomables.forEach((a, i) => a.addEventListener('click', (e) => { e.preventDefault(); show(i); dlg.showModal(); }));
@@ -148,10 +152,24 @@ const ogImage = ogSource ? new URL(ogSource, Astro.site).toString() : null;
         root.querySelector('.carousel__btn--next')!.addEventListener('click', () => go(index() + 1));
         root.querySelector('.carousel__btn--prev')!.addEventListener('click', () => go(index() - 1));
         track.addEventListener('scroll', () => dots.forEach((d, i) => d.classList.toggle('on', i === index())), { passive: true });
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          let timer = setInterval(() => go(index() + 1), 4000);
-          root.addEventListener('pointerenter', () => clearInterval(timer));
-          root.addEventListener('pointerleave', () => (timer = setInterval(() => go(index() + 1), 4000)));
+        root.setAttribute('role', 'region');
+        root.setAttribute('aria-roledescription', 'carousel');
+        if (!root.getAttribute('aria-label')) root.setAttribute('aria-label', 'معرض صور');
+        if (count > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          let timer = 0, stopped = false, hold = false;
+          const start = () => { clearInterval(timer); if (!stopped && !hold) timer = window.setInterval(() => go(index() + 1), 4000); };
+          const pause = document.createElement('button');
+          pause.type = 'button';
+          pause.className = 'carousel__pause';
+          const label = () => { pause.textContent = stopped ? '▶' : '❚❚'; pause.setAttribute('aria-label', stopped ? 'تشغيل العرض' : 'إيقاف العرض'); };
+          label();
+          pause.addEventListener('click', () => { stopped = !stopped; label(); start(); });
+          root.append(pause);
+          root.addEventListener('pointerenter', () => { hold = true; start(); });
+          root.addEventListener('pointerleave', () => { hold = false; start(); });
+          root.addEventListener('focusin', () => { hold = true; start(); });
+          root.addEventListener('focusout', (e) => { if (!root.contains(e.relatedTarget as Node)) { hold = false; start(); } });
+          start();
         }
       });
     </script>

@@ -27,7 +27,7 @@ const unitOf = (href: string) => UNITS.find((u) => sites[u.key].base === href);
 
       <nav class="nav" aria-label="القائمة الرئيسية">
         <ul>
-          {group.nav.map((item) => (
+          {group.nav.filter((item) => item.href !== '/').map((item) => (
             <li class:list={{ 'has-menu': showChildren(item) }}>
               <a href={item.href} {...linkAttrs(item)} aria-current={isActive(item, '/') || (item.href === '/' && currentPath === '/') ? 'page' : undefined}>
                 {displayLabel(item.label)}
@@ -107,6 +107,10 @@ const unitOf = (href: string) => UNITS.find((u) => sites[u.key].base === href);
     <form class="drawer__search" action="/search" role="search">
       <input type="search" name="q" placeholder="ابحث في الموقع" aria-label="بحث في الموقع" />
     </form>
+    <nav class="drawer__fest" aria-label="عيد الـ74">
+      <a href="/sponsors"><span aria-hidden="true">⚜</span> رعاة عيد الـ74</a>
+      <a href="/congrats"><span aria-hidden="true">📖</span> كراسة التهنئة</a>
+    </nav>
     {(['group', ...UNITS.map((u) => u.key)] as SiteKey[]).map((key) => {
       const s = sites[key];
       const label = key === 'group' ? GROUP_NAME : UNITS.find((u) => u.key === key)!.name;
