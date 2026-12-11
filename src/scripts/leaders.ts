@@ -1,5 +1,6 @@
 // سجل الأعضاء: the leaders' members system. Talks to the xi-members Edge Function.
 import { downloadUnitXlsx } from './members-xlsx';
+import { planImport, type Plan, type PlanRow } from './members-import';
 
 const API = 'https://ckuiiqfdlvtcfleglqce.supabase.co/functions/v1/xi-members';
 const KEY_STORE = 'xi-leaders-key';
@@ -415,12 +416,73 @@ $('#lx-modal').addEventListener('click', async (e) => {
   const t = e.target as HTMLElement;
   if (t === d && d.classList.contains('lx-modal--wide')) return d.close();
   if (t.closest('[data-mclose]')) return d.close();
+  if (t.closest('[data-imp-go]')) return (d as any)._go?.();
+  if (t.closest('[data-imp-show]')) { (d as any)._show?.((t.closest('[data-imp-show]') as HTMLElement).dataset.impShow); return; }
   const a = t.closest<HTMLAnchorElement>('a[data-msent]');
   if (a) { markSent(a.dataset.msent!); setTimeout(() => { d._redraw?.(); if (current && $<HTMLDialogElement>('#lx-drawer').open && current.id === a.dataset.msent) refreshSent(); }, 300); return; }
   const c = t.closest<HTMLButtonElement>('[data-mcopy]');
   if (c) { const m = d._items?.find((x) => x.id === c.dataset.mcopy); if (m && (await copyText(parentMessage(m)))) { markSent(m.id); toast('تم نسخ الرسالة. الصقها في واتساب لولي الأمر.'); d._redraw?.(); } }
 });
 $<HTMLDialogElement>('#lx-modal').addEventListener('close', () => $('#lx-modal').classList.remove('lx-modal--wide'));
+// ---------- Excel import: preview, then save ----------
+function openImport(file: File, plan: Plan) {
+  const d = $<HTMLDialogElement>('#lx-modal') as HTMLDialogElement & { _go?: () => void; _show?: (k?: string) => void };
+  d.classList.add('lx-modal--wide');
+  const by = (st: PlanRow['status']) => plan.rows.filter((r) => r.status === st);
+  const fresh = by('new'), upd = by('update'), same = by('same'), skip = by('skip');
+  const warned = plan.rows.filter((r) => r.warnings.length && r.status !== 'skip');
+  let show: string = fresh.length ? 'new' : upd.length ? 'update' : 'skip';
+  const rowHtml = (r: PlanRow) => `<li class="lx-imp__row is-${r.status}"><div class="lx-msgs__who"><strong>${esc(r.name || '—')}</strong>
+      <span>السطر ${r.line}${r.match ? ` · ${r.matchedBy === 'id' ? 'مطابق بالرقم القومي' : 'مطابق بالاسم'}${r.match.full_name !== r.name ? `: ${esc(r.match.full_name)}` : ''}` : ''}</span>
+      ${r.changes.length ? `<span class="lx-imp__chg">${esc(r.changes.join('، '))}</span>` : ''}
+      ${r.warnings.map((w) => `<span class="lx-imp__warn">⚠ ${esc(w)}</span>`).join('')}</div></li>`;
+  const draw = () => {
+    const tabs: [string, string, PlanRow[]][] = [['new', 'جديد', fresh], ['update', 'تحديث', upd], ['same', 'بدون تغيير', same], ['skip', 'مستبعد', skip], ['warn', 'تنبيهات', warned]];
+    const list = tabs.find((t) => t[0] === show)?.[2] ?? [];
+    d.innerHTML = `<div class="lx-msgs lx-imp">
+      <header><div><h3>استيراد إلى ${esc(unit.name_ar)}</h3><p>${esc(file.name)}${plan.sheet ? ` · ورقة «${esc(plan.sheet)}»` : ''}${plan.rows.length ? ` · ${plan.rows.length} صف` : ''}</p></div><button class="lx-x" type="button" data-mclose aria-label="إغلاق">×</button></header>
+      ${plan.missingName ? `<p class="lx-msgs__note lx-imp__bad">لم نجد عمود الأسماء في أول 10 صفوف. تأكد أن في الملف عموداً عنوانه «الاسم رباعي» أو «الاسم».</p>` : `
+      <div class="lx-imp__tabs" role="tablist">${tabs.map(([k, label, l]) => `<button type="button" role="tab" data-imp-show="${k}" aria-selected="${show === k}" class="is-${k}"><b>${l.length}</b>${label}</button>`).join('')}</div>
+      <p class="lx-msgs__note">الخانات الفاضية في الملف لا تمسح أي بيانات محفوظة، والمراحل تتقدم فقط ولا ترجع. الأعضاء الموجودون يُعرفون بالرقم القومي أو بالاسم.</p>
+      <details class="lx-imp__cols"><summary>الأعمدة: تعرّفنا على ${plan.columns.length}${plan.ignored.length ? `، وتجاهلنا ${plan.ignored.length}` : ''}</summary>
+        <ul>${plan.columns.map((c) => `<li>${esc(c.head)} ← <b>${esc(c.to)}</b></li>`).join('')}${plan.ignored.map((c) => `<li class="is-off">${esc(c)} ← لم يُستورد</li>`).join('')}</ul></details>
+      <ul class="lx-imp__list">${list.map(rowHtml).join('') || '<li class="lx-imp__empty">لا يوجد</li>'}</ul>
+      <footer class="lx-imp__foot">
+        <label class="lx-check"><input type="checkbox" id="lx-imp-new" ${fresh.length ? 'checked' : 'disabled'}/> <span>إضافة ${fresh.length} عضو جديد</span></label>
+        <label class="lx-check"><input type="checkbox" id="lx-imp-upd" ${upd.length ? 'checked' : 'disabled'}/> <span>تحديث ${upd.length} عضو موجود</span></label>
+        <button class="btn lx-small" type="button" data-imp-go ${fresh.length + upd.length ? '' : 'disabled'}>استيراد</button>
+      </footer>`}
+    </div>`;
+  };
+  d._show = (k?: string) => { if (k) show = k; const a = (d.querySelector('#lx-imp-new') as HTMLInputElement | null)?.checked, b = (d.querySelector('#lx-imp-upd') as HTMLInputElement | null)?.checked; draw(); const x = d.querySelector('#lx-imp-new') as HTMLInputElement | null, y = d.querySelector('#lx-imp-upd') as HTMLInputElement | null; if (x && a !== undefined && !x.disabled) x.checked = a; if (y && b !== undefined && !y.disabled) y.checked = b; };
+  d._go = async () => {
+    const addNew = (d.querySelector('#lx-imp-new') as HTMLInputElement)?.checked;
+    const doUpd = (d.querySelector('#lx-imp-upd') as HTMLInputElement)?.checked;
+    const chosen = [...(addNew ? fresh : []), ...(doUpd ? upd : [])];
+    if (!chosen.length) return toast('اختر ما تريد استيراده.');
+    const go = d.querySelector<HTMLButtonElement>('[data-imp-go]')!;
+    go.disabled = true;
+    let added = 0, updated = 0;
+    try {
+      for (let i = 0; i < chosen.length; i += 150) {
+        go.textContent = `جاري الحفظ… ${Math.min(i + 150, chosen.length)} / ${chosen.length}`;
+        const part = chosen.slice(i, i + 150);
+        const j = await api('import', { unit: unit.key, source: file.name, rows: part.map((r) => ({ ...(r.match ? { id: r.match.id } : {}), patch: r.patch, progress: r.progress })) })
+          .catch((err: any) => { throw Object.assign(err, { part }); });
+        added += j.added; updated += j.updated;
+        upsert(j.members);
+      }
+      d.close();
+      toast(`تم الاستيراد: أُضيف ${added} وحُدّث ${updated}.`);
+    } catch (err: any) {
+      go.disabled = false; go.textContent = 'استيراد';
+      if (added + updated) toast(`حُفظ ${added + updated} فقط قبل حدوث خطأ. افتح الملف مرة أخرى لإكمال الباقي.`);
+    }
+  };
+  draw();
+  if (!d.open) d.showModal();
+}
+
 function refreshSent() { const el = document.querySelector('#lx-drawer [data-senttxt]'); if (el && current) el.textContent = sentText(current.id); }
 
 async function openMember(id: string | null) {
@@ -488,6 +550,7 @@ function eventHtml(e: Event) {
     progress: `${esc(stageName(e.details.stage))}: ${st(e.details.from)} ← ${st(e.details.to)}${e.details.date && e.details.to === 'done' ? ` (${fmtDate(e.details.date)})` : ''}`,
     moved: `انتقل من ${esc(uName(e.details.from))} إلى ${esc(uName(e.details.to))}`,
     parent_update: `ولي الأمر حدّث: ${esc(fields)}`,
+    imported: `حُدّث من ملف ${esc(e.details.source ?? 'Excel')}: ${esc([fields, ...(e.details.stages ?? []).map(stageName)].filter(Boolean).join('، '))}`,
     archived: 'نُقل إلى الأرشيف', restored: 'أُرجع من الأرشيف', link_reset: 'أُنشئ رابط جديد لولي الأمر',
   };
   return `<li><div>${text[e.action] ?? esc(e.action)}<small>${esc(e.actor)} · ${when}</small></div></li>`;
@@ -545,6 +608,17 @@ $<HTMLInputElement>('#lx-q').addEventListener('input', (e) => { clearTimeout(qTi
 $$<HTMLButtonElement>('.lx-seg button').forEach((b) => b.addEventListener('click', () => { view = b.dataset.view as 'list' | 'board'; renderView(); }));
 $('#lx-add').addEventListener('click', () => openMember(null));
 $('#lx-msgs').addEventListener('click', () => openMessages(visible()));
+$('#lx-import').addEventListener('click', () => $<HTMLInputElement>('#lx-import-file').click());
+$<HTMLInputElement>('#lx-import-file').addEventListener('change', async (e) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0]; input.value = '';
+  if (!file) return;
+  if (!/\.xlsx$/i.test(file.name)) return toast('اختر ملف Excel بامتداد .xlsx (من Excel: حفظ باسم ← Excel Workbook).');
+  const btn = $<HTMLButtonElement>('#lx-import'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'جاري القراءة…';
+  try { openImport(file, await planImport(file, unit, members as any)); }
+  catch { toast('تعذّرت قراءة الملف. تأكد أنه ملف Excel (.xlsx) غير محمي بكلمة سر.'); }
+  finally { btn.disabled = false; btn.textContent = old; }
+});
 $('#lx-export').addEventListener('click', () => exportXlsx(members));
 
 $('#lx-kpis').addEventListener('click', (e) => {

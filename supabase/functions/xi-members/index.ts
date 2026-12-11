@@ -281,6 +281,72 @@ Deno.serve(async (req) => {
       return json({ members: data ?? [] });
     }
 
+    case "import": {
+      // Rows from an Excel sheet, already matched on the leader's screen: { id? , patch, progress? }.
+      // Every row is checked first; nothing is written unless all rows are valid. Import only adds or
+      // updates values: empty cells never reach here, and stages only move forward.
+      const unit = String(body.unit || "");
+      if (!canUnit(unit)) return json({ error: "forbidden" }, 403);
+      const rows = Array.isArray(body.rows) ? body.rows.slice(0, 500) : [];
+      if (!rows.length) return json({ error: "invalid", field: "rows" }, 400);
+      const source = String(body.source || "Excel").slice(0, 120);
+      const keys = stageKeys(unit);
+      const ids = rows.map((r: any) => r?.id).filter(Boolean);
+      let existing: any[] = [];
+      if (ids.length) {
+        const found = await mine(ids);
+        if (!found || found.some((m) => m.unit !== unit)) return json({ error: "not_found" }, 404);
+        existing = found;
+      }
+      const plan: { m: any | null; v: Record<string, unknown>; prog: Record<string, { state: string; date?: string }> }[] = [];
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i] || {};
+        const c = clean(r.patch || {}, LEADER_FIELDS);
+        if (!c.ok) return json({ error: "invalid", row: i, field: c.field }, 400);
+        const m = r.id ? existing.find((x) => x.id === r.id) : null;
+        if (!m && !c.v.full_name) return json({ error: "invalid", row: i, field: "full_name" }, 400);
+        const prog: Record<string, { state: string; date?: string }> = {};
+        for (const [k, p] of Object.entries(r.progress || {})) {
+          const st = (p as any)?.state; const dt = (p as any)?.date ? digits(String((p as any).date)) : undefined;
+          if (!keys.includes(k) || !["doing", "done"].includes(st) || (dt && !/^\d{4}-\d{2}-\d{2}$/.test(dt))) return json({ error: "invalid", row: i, field: "stage" }, 400);
+          prog[k] = { state: st, ...(dt ? { date: dt } : {}) };
+        }
+        plan.push({ m, v: c.v, prog });
+      }
+      const out: any[] = [];
+      let added = 0, updated = 0;
+      for (const { m, v, prog } of plan) {
+        if (!m) {
+          const progress: Record<string, unknown> = {};
+          for (const [k, p] of Object.entries(prog)) progress[k] = p.state === "done" ? { state: "done", ...(p.date ? { date: p.date } : {}) } : { state: "doing" };
+          const { data, error } = await db.from("xi_members").insert({ ...v, unit, progress }).select(MEMBER_COLS).single();
+          if (error || !data) return json({ error: "db", added, updated }, 500);
+          await logEvent(data.id, actor, "created", { source });
+          out.push(data); added++;
+          continue;
+        }
+        const changed = Object.keys(v).filter((k) => v[k] !== null && m[k] !== v[k]);
+        const progress = { ...(m.progress || {}) };
+        const stagesChanged: string[] = [];
+        for (const [k, p] of Object.entries(prog)) {
+          const before = progress[k]?.state ?? "none";
+          if (before === "done" && p.state === "doing") continue; // never move a stage back
+          if (before === p.state && (p.state !== "done" || !p.date || progress[k]?.date === p.date)) continue;
+          progress[k] = p.state === "done" ? { state: "done", ...((p.date ?? progress[k]?.date) ? { date: p.date ?? progress[k]?.date } : {}) } : { state: "doing" };
+          stagesChanged.push(k);
+        }
+        if (!changed.length && !stagesChanged.length) { out.push(m); continue; }
+        const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+        for (const k of changed) patch[k] = v[k];
+        if (stagesChanged.length) patch.progress = progress;
+        const { data, error } = await db.from("xi_members").update(patch).eq("id", m.id).select(MEMBER_COLS).single();
+        if (error || !data) return json({ error: "db", added, updated }, 500);
+        await logEvent(m.id, actor, "imported", { source, fields: changed, stages: stagesChanged });
+        out.push(data); updated++;
+      }
+      return json({ members: out, added, updated });
+    }
+
     case "reset_link": {
       const ms = await mine(body.id);
       if (!ms) return json({ error: "not_found" }, 404);

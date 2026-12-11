@@ -41,6 +41,8 @@ import Base from '../layouts/Base.astro';
           <button type="button" data-view="board" aria-pressed="false" id="lx-board-btn">المجموعات</button>
         </div>
         <button class="btn btn--ghost lx-small" type="button" id="lx-msgs" title="رسائل واتساب لأولياء أمور الأعضاء المعروضين">رسائل أولياء الأمور</button>
+        <button class="btn btn--ghost lx-small" type="button" id="lx-import" title="إضافة أو تحديث أعضاء من ملف Excel">استيراد Excel</button>
+        <input type="file" id="lx-import-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
         <button class="btn btn--ghost lx-small" type="button" id="lx-export" title="كل أعضاء الوحدة بنفس شكل ملف الإكسل">تصدير Excel</button>
         <button class="btn lx-small" type="button" id="lx-add">+ إضافة عضو</button>
       </div>
@@ -259,6 +261,27 @@ import Base from '../layouts/Base.astro';
     .lx-msgs__btns { display: flex; flex-wrap: wrap; gap: 6px; }
     .lx-msgprev { margin: 4px 0; padding: 12px 14px; border-radius: 12px 12px 4px 12px; background: #dcf8c6; color: #1d2b31; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; line-height: 1.6; }
     .lx-sent { color: #2f8a3a; font-weight: 700; align-self: center; }
+    .lx-imp__tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px 0; }
+    .lx-imp__tabs button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 999px; background: var(--paper, #f4f1ea); font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; }
+    .lx-imp__tabs button b { min-width: 24px; padding: 1px 6px; border-radius: 99px; background: #fff; text-align: center; }
+    .lx-imp__tabs button[aria-selected='true'] { background: var(--ink); color: #fff; }
+    .lx-imp__tabs button[aria-selected='true'] b { color: var(--ink); }
+    .lx-imp__tabs .is-new b { box-shadow: inset 0 0 0 2px #2f8a3a; }
+    .lx-imp__tabs .is-update b { box-shadow: inset 0 0 0 2px #2563eb; }
+    .lx-imp__tabs .is-warn b, .lx-imp__tabs .is-skip b { box-shadow: inset 0 0 0 2px #c27c0e; }
+    .lx-imp__cols { margin: 4px 20px 0; font-size: 0.85rem; color: var(--muted); }
+    .lx-imp__cols summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+    .lx-imp__cols ul { margin: 0; padding: 0 18px 6px; columns: 2 220px; }
+    .lx-imp__cols li.is-off { opacity: 0.7; }
+    .lx-imp__list { list-style: none; margin: 0; padding: 8px 12px 12px; display: grid; gap: 6px; }
+    .lx-imp__row { padding: 10px 12px; border-radius: 12px; background: var(--paper, #f7f4ec); border-inline-start: 4px solid var(--line); }
+    .lx-imp__row.is-new { border-color: #2f8a3a; } .lx-imp__row.is-update { border-color: #2563eb; } .lx-imp__row.is-skip { border-color: #c27c0e; opacity: 0.85; }
+    .lx-imp__chg { color: var(--text) !important; }
+    .lx-imp__warn { color: #8a5a00 !important; }
+    .lx-imp__empty { padding: 16px; text-align: center; color: var(--muted); }
+    .lx-imp__bad { background: #fdecea; color: #8a1f1c; }
+    .lx-imp__foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 20px; background: var(--surface); border-top: 1px solid var(--line); }
+    .lx-imp__foot .btn { margin-inline-start: auto; }
     .lx-modal::backdrop { background: rgb(12 44 58 / 0.5); }
     .lx-modal form { display: grid; gap: 14px; padding: 20px; }
     .lx-modal h3 { font-size: 1.15rem; }
