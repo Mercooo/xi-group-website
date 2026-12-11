@@ -8,6 +8,9 @@
  * The index is built once per server instance; it takes a few milliseconds.
  */
 import { pages, sites, UNITS, GROUP_NAME, breadcrumbs, displayLabel, type Page } from './data';
+import newsJson from '../data/news.json';
+import sponsorsJson from '../data/sponsors.json';
+import congratsJson from '../data/congrats.json';
 
 export interface Passage {
   id: number;
@@ -128,6 +131,42 @@ for (const page of pages) {
   if (cur.length) passages.push({ id: passages.length, ...base, paragraphs: cur });
 }
 
+// ---------------------------------------------------------------- what's new
+// Pages that are not in pages.json (the festival pages, the parents' form) and the news, read
+// straight from their data files, so the assistant knows them as soon as those files change.
+type NewsItem = { title: string; date?: string; path: string; text: string[] };
+type Ad = { name: string; kind?: string; about?: string; address?: string | string[]; hours?: string | string[]; phones?: string | string[]; offer?: string; code?: string; badge?: string; website?: string; instagram?: string; facebook?: string };
+export const extras: { path: string; trail: string; title: string; paragraphs: string[] }[] = [];
+for (const n of (newsJson as { items: NewsItem[] }).items) {
+  extras.push({ path: n.path, trail: `مستجدات › ${n.title}`, title: n.title, paragraphs: [...(n.date ? [`(${n.date})`] : []), ...n.text] });
+}
+{
+  const ads = (sponsorsJson as { ads: Ad[] }).ads;
+  extras.push({ path: '/sponsors', trail: 'رعاة عيد الـ74', title: 'رعاة عيد الـ74', paragraphs: [`رعاة عيد الـ74 (${ads.length}): ${ads.map((a) => a.name).join('، ')}.`] });
+  const list = (v?: string | string[]) => (Array.isArray(v) ? v : v ? [v] : []);
+  ads.forEach((a, i) => {
+    const [address, hours, phones] = [list(a.address), list(a.hours), list(a.phones)];
+    const lines = [
+      `${a.name}${a.kind ? ` — ${a.kind}` : ''}.`,
+      a.about ?? '',
+      a.offer ? `عرض لأسر المجموعة: ${a.offer}${a.code ? ` (الكود ${a.code})` : ''}.` : a.badge ? `عرض: ${a.badge}.` : '',
+      address.length ? `العنوان: ${address.join(' / ')}.` : '',
+      hours.length ? `المواعيد: ${hours.join(' / ')}.` : '',
+      phones.length ? `للتواصل: ${phones.join('، ')}.` : '',
+      a.website ? `الموقع: ${a.website}` : '',
+    ].filter(Boolean);
+    extras.push({ path: `/sponsors#ad-${i + 1}`, trail: `رعاة عيد الـ74 › ${a.name}`, title: a.name, paragraphs: lines });
+  });
+}
+{
+  const c = congratsJson as { title: string; pages: number; chapters: { from: number; title: string }[] };
+  extras.push({
+    path: '/congrats', trail: c.title, title: c.title,
+    paragraphs: [`${c.title} لعيد الـ74: ${c.pages} صفحة. الفصول وأول صفحة في كل فصل (الرابط /congrats#pرقم_الصفحة):`, ...c.chapters.map((ch) => `• ${ch.title}: صفحة ${ch.from} (/congrats#p${ch.from})`)],
+  });
+}
+for (const e of extras) passages.push({ id: passages.length, path: e.path, trail: e.trail, title: e.title, unit: GROUP_NAME, site: 'group', paragraphs: e.paragraphs });
+
 interface Doc { tf: Map<string, number>; len: number; title: Set<string>; leaf: Set<string> }
 const docs: Doc[] = passages.map((p) => {
   const tf = new Map<string, number>();
@@ -190,6 +229,8 @@ export function siteMap(): string {
     lines.push(`\n## ${unit ? `${unit.name} (${unit.ages})` : GROUP_NAME}`);
     for (const p of pages.filter((x) => x.site === key)) lines.push(`- ${trailOf(p)} — ${p.path}`);
   }
+  lines.push('\n## مستجدات وصفحات جديدة');
+  for (const e of extras) if (!e.path.includes('#')) lines.push(`- ${e.trail} — ${e.path}`);
   return lines.join('\n').trim();
 }
 
