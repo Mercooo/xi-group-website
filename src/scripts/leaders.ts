@@ -10,7 +10,7 @@ type Group = { name: string; color: string };
 type Unit = { key: string; name_ar: string; group_label: string; groups: Group[]; stages: Stage[]; move_age_months: number | null; next_unit: string | null; sort: number };
 type Prog = { state: 'doing' | 'done'; date?: string };
 type Member = {
-  id: string; unit: string; group_name: string | null; rank: string | null; full_name: string; birth_date: string | null;
+  id: string; unit: string; group_name: string | null; rank: string | null; seniority: number | null; full_name: string; birth_date: string | null;
   national_id: string | null; blood_type: string | null; address: string | null; mobile: string | null; school: string | null; email: string | null;
   health_notes: string | null; joined_on: string | null; landline: string | null;
   father_name: string | null; father_job: string | null; father_mobile: string | null;
@@ -57,6 +57,23 @@ const f = { q: '', groups: new Set<string>(), stage: '', flags: new Set<string>(
 let view: 'list' | 'board' = 'list';
 let sort = { by: 'group', dir: 1 };
 const selected = new Set<string>();
+let arranging: string | null = null; // the group whose seniority order is being edited on the board
+
+// ---------- ranks and seniority ----------
+// Inside each group: its leader first, then the assistant, then everyone by seniority (1 = most senior).
+const rankNames = (u: Unit = unit): [string, string] =>
+  u.group_label === 'سداسي' ? ['قائد السداسي', 'مساعد قائد السداسي']
+  : u.group_label === 'طليعة' ? ['عريف الطليعة', 'نائب العريف']
+  : u.group_label === 'رهط' ? ['رئيس الرهط', 'نائب رئيس الرهط']
+  : [`قائد ${u.group_label}`, `مساعد قائد ${u.group_label}`];
+const rankPri = (m: Member) => {
+  const r = (m.rank ?? '').trim();
+  if (!r) return 2;
+  if (/مساعد|نائب/.test(r)) return 1;
+  return /قائد|عريف|رئيس/.test(r) ? 0 : 2;
+};
+const bySeniority = (a: Member, b: Member) =>
+  rankPri(a) - rankPri(b) || (a.seniority ?? 1e6) - (b.seniority ?? 1e6) || a.created_at.localeCompare(b.created_at);
 
 // ---------- api ----------
 async function api(action: string, body: Record<string, unknown> = {}) {
@@ -206,7 +223,7 @@ function visible(): Member[] {
   const groupIdx = (m: Member) => { const i = unit.groups.findIndex((g) => g.name === m.group_name); return i < 0 ? 99 : i; };
   const cmp: Record<string, (a: Member, b: Member) => number> = {
     name: (a, b) => a.full_name.localeCompare(b.full_name, 'ar'),
-    group: (a, b) => groupIdx(a) - groupIdx(b) || a.full_name.localeCompare(b.full_name, 'ar'),
+    group: (a, b) => groupIdx(a) - groupIdx(b) || bySeniority(a, b),
     age: (a, b) => (ageMonths(b) ?? -1) - (ageMonths(a) ?? -1),
     move: (a, b) => (moveInfo(a)?.days ?? 1e9) - (moveInfo(b)?.days ?? 1e9),
     level: (a, b) => level(b) - level(a),
@@ -256,7 +273,7 @@ function renderFilters() {
   parts.push(`<select class="lx-sel${f.missing ? ' is-on' : ''}" data-f="missing" aria-label="البيانات"><option value="">كل البيانات</option><option value="any">أي بيانات ناقصة</option>${KEY_FIELDS.map((k) => `<option value="${k.key}">بدون ${esc(k.label)}</option>`).join('')}</select>`);
   const flags: [string, string][] = [['soon', 'ينتقل خلال 3 شهور'], ['scarf', 'لم يستلم الفولار'], ['shirt', 'لم يستلم القميص'], ['bday', 'عيد ميلاده هذا الشهر'], ['parent', 'حدّثه ولي الأمر']];
   for (const [k, label] of flags) if (k !== 'soon' || unit.next_unit) parts.push(`<button class="lx-chip" type="button" data-flag="${k}" aria-pressed="${f.flags.has(k)}">${label}</button>`);
-  parts.push(`<select class="lx-sel" data-f="sort" aria-label="الترتيب"><option value="group">ترتيب: المجموعة</option><option value="name">الاسم</option><option value="age">الأكبر سناً</option>${unit.next_unit ? '<option value="move">الأقرب للانتقال</option>' : ''}<option value="level">الأكثر تقدماً</option><option value="data">الأقل بيانات</option></select>`);
+  parts.push(`<select class="lx-sel" data-f="sort" aria-label="الترتيب"><option value="group">ترتيب: ${esc(unit.group_label)} ثم الأقدمية</option><option value="name">الاسم (أبجدي)</option><option value="age">الأكبر سناً</option>${unit.next_unit ? '<option value="move">الأقرب للانتقال</option>' : ''}<option value="level">الأكثر تقدماً</option><option value="data">الأقل بيانات</option></select>`);
   parts.push(`<button class="lx-chip" type="button" data-archived aria-pressed="${f.archived}">الأرشيف</button>`);
   $('#lx-filters').innerHTML = parts.join('');
   for (const [k, v] of [['stage', f.stage], ['age', f.age], ['missing', f.missing], ['sort', sort.by]] as const) $<HTMLSelectElement>(`[data-f="${k}"]`).value = v;
@@ -313,13 +330,43 @@ function renderView() {
 
 function renderBoard(list: Member[]) {
   const cols = [...unit.groups.map((g) => ({ name: g.name, color: g.color })), { name: '__none', color: '#cbd5d1' }];
-  $('#lx-view').innerHTML = `<div class="lx-board">${cols.map((g) => {
-    const ms = list.filter((m) => (g.name === '__none' ? !unit.groups.some((x) => x.name === m.group_name) : m.group_name === g.name));
+  const [lead] = rankNames();
+  $('#lx-view').innerHTML = `<p class="lx-hint">داخل كل ${esc(unit.group_label)}: ${esc(lead)} أولاً ثم الأعضاء بالأقدمية. اضغط «ترتيب» لتغيير الترتيب أو تعيين ${esc(lead)}.</p><div class="lx-board">${cols.map((g) => {
+    const inGroup = (m: Member) => (g.name === '__none' ? !unit.groups.some((x) => x.name === m.group_name) : m.group_name === g.name);
+    const arr = arranging === g.name && g.name !== '__none';
+    // While arranging, show the whole group (filters would hide people and scramble the order).
+    const ms = (arr ? members.filter((m) => m.status === 'active' && inGroup(m)).sort(bySeniority) : list.filter(inGroup));
     if (g.name === '__none' && !ms.length) return '';
     const prom = unit.stages[0] ? ms.filter((m) => stageState(m, unit.stages[0]) === 'done').length : 0;
-    return `<section class="lx-col" style="--c:${g.color}"><header><h3><span class="lx-dot" style="--c:${g.color}"></span>${esc(g.name === '__none' ? 'بدون مجموعة' : g.name)}<b>${ms.length}</b></h3>${unit.stages[0] ? `<p>${prom} من ${ms.length} أتموا ${esc(unit.stages[0].ar)}</p>` : ''}</header><ul>${ms.map((m) => `
-      <li><button class="lx-card" type="button" data-open="${m.id}"><strong>${esc(m.full_name)}</strong><div>${stepsHtml(m)}<span>${ageText(m)}</span></div><div>${moveTag(m)}${!m.has_scarf ? '<span class="lx-tag lx-tag--due">بدون فولار</span>' : ''}${completeness(m) < 100 ? `<span class="lx-tag lx-tag--muted">بيانات ${completeness(m)}%</span>` : ''}</div></button></li>`).join('') || '<li class="lx-tag lx-tag--muted">لا أحد بهذه الفلاتر</li>'}</ul></section>`;
+    const head = `<header><h3><span class="lx-dot" style="--c:${g.color}"></span>${esc(g.name === '__none' ? 'بدون مجموعة' : g.name)}<b>${ms.length}</b></h3>${unit.stages[0] ? `<p>${prom} من ${ms.length} أتموا ${esc(unit.stages[0].ar)}</p>` : ''}${g.name !== '__none' ? `<button type="button" class="lx-arrbtn" data-arrange="${esc(g.name)}" aria-pressed="${arr}">${arr ? 'تم ✓' : 'ترتيب'}</button>` : ''}</header>`;
+    if (arr) {
+      return `<section class="lx-col is-arranging" style="--c:${g.color}">${head}<ol class="lx-arr">${ms.map((m, i) => {
+        const p = rankPri(m);
+        return `<li><span class="lx-arr__n">${i + 1}</span><span class="lx-arr__name"><strong>${esc(m.full_name)}</strong>${m.rank ? `<em class="lx-rank${p === 0 ? ' is-lead' : ''}">${esc(m.rank)}</em>` : ''}</span>
+          <span class="lx-arr__btns"><button type="button" data-up="${m.id}" aria-label="تقديم ${esc(m.full_name)}" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" data-down="${m.id}" aria-label="تأخير ${esc(m.full_name)}" ${i === ms.length - 1 ? 'disabled' : ''}>▼</button><button type="button" data-lead="${m.id}" class="lx-arr__lead" aria-pressed="${p === 0}" title="${esc(lead)}">${p === 0 ? '👑 القائد' : '👑 تعيين قائداً'}</button></span></li>`;
+      }).join('')}</ol></section>`;
+    }
+    return `<section class="lx-col" style="--c:${g.color}">${head}<ul>${ms.map((m) => `
+      <li><button class="lx-card" type="button" data-open="${m.id}"><strong>${rankPri(m) === 0 ? '<span aria-hidden="true">👑 </span>' : ''}${esc(m.full_name)}</strong>${m.rank ? `<em class="lx-rank${rankPri(m) === 0 ? ' is-lead' : ''}">${esc(m.rank)}</em>` : ''}<div>${stepsHtml(m)}<span>${ageText(m)}</span></div><div>${moveTag(m)}${!m.has_scarf ? '<span class="lx-tag lx-tag--due">بدون فولار</span>' : ''}${completeness(m) < 100 ? `<span class="lx-tag lx-tag--muted">بيانات ${completeness(m)}%</span>` : ''}</div></button></li>`).join('') || '<li class="lx-tag lx-tag--muted">لا أحد بهذه الفلاتر</li>'}</ul></section>`;
   }).join('')}</div>`;
+}
+
+// Saving a new seniority order or a new leader for one group.
+async function saveOrder(group: string, ids: string[]) {
+  ids.forEach((id, i) => { const m = members.find((x) => x.id === id); if (m) m.seniority = i + 1; });
+  render();
+  try { const j = await api('order', { ids }); upsert(j.members); } catch { toast('تعذّر حفظ الترتيب، حاول مرة أخرى.'); }
+}
+async function setLeader(id: string) {
+  const m = members.find((x) => x.id === id); if (!m) return;
+  const [lead] = rankNames();
+  const wasLead = rankPri(m) === 0;
+  const others = wasLead ? [] : members.filter((x) => x.status === 'active' && x.group_name === m.group_name && x.id !== id && rankPri(x) === 0);
+  try {
+    for (const o of others) upsert([(await api('save', { id: o.id, patch: { rank: null } })).member]);
+    upsert([(await api('save', { id, patch: { rank: wasLead ? null : lead } })).member]);
+    toast(wasLead ? 'أُلغي تعيين القائد.' : `${m.full_name}: ${lead}`);
+  } catch { toast('تعذّر الحفظ، حاول مرة أخرى.'); }
 }
 
 function renderBulk() {
@@ -332,7 +379,7 @@ function renderBulk() {
 let current: Member | null = null;
 let dirty: Record<string, unknown> = {};
 const SECTIONS: { title: string; fields: { k: keyof Member | string; type?: string; wide?: boolean; ph?: string }[] }[] = [
-  { title: 'البيانات الأساسية', fields: [{ k: 'full_name' }, { k: 'group_name', type: 'group' }, { k: 'birth_date', type: 'date' }, { k: 'joined_on', type: 'date' }, { k: 'rank' }, { k: 'school' }, { k: 'national_id', ph: '14 رقم' }, { k: 'blood_type', type: 'blood' }] },
+  { title: 'البيانات الأساسية', fields: [{ k: 'full_name' }, { k: 'group_name', type: 'group' }, { k: 'birth_date', type: 'date' }, { k: 'joined_on', type: 'date' }, { k: 'rank', type: 'rank' }, { k: 'school' }, { k: 'national_id', ph: '14 رقم' }, { k: 'blood_type', type: 'blood' }] },
   { title: 'التواصل', fields: [{ k: 'mobile', type: 'tel' }, { k: 'landline', type: 'tel' }, { k: 'email', type: 'email' }, { k: 'address', type: 'area', wide: true }] },
   { title: 'الأب', fields: [{ k: 'father_name' }, { k: 'father_job' }, { k: 'father_mobile', type: 'tel' }] },
   { title: 'الأم', fields: [{ k: 'mother_name' }, { k: 'mother_job' }, { k: 'mother_mobile', type: 'tel' }] },
@@ -346,6 +393,7 @@ function fieldHtml(m: Partial<Member>, fd: { k: string; type?: string; wide?: bo
   const label = FIELD_AR[fd.k] ?? fd.k;
   const style = fd.wide ? ' style="grid-column:1/-1"' : '';
   if (fd.type === 'bool') return `<label class="lx-check"${style}><input type="checkbox" data-k="${fd.k}" ${v ? 'checked' : ''}/> <span>${label}</span></label>`;
+  if (fd.type === 'rank') { const [lead, asst] = rankNames(); return `<label class="lx-field"><span>${label}</span><select data-k="rank"><option value="">عضو</option>${[lead, asst].map((r) => `<option ${r === v ? 'selected' : ''}>${esc(r)}</option>`).join('')}${v && v !== lead && v !== asst ? `<option selected>${esc(v)}</option>` : ''}</select></label>`; }
   if (fd.type === 'group') return `<label class="lx-field"><span>${label}</span><select data-k="group_name"><option value="">بدون مجموعة</option>${unit.groups.map((g) => `<option ${g.name === v ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${v && !unit.groups.some((g) => g.name === v) ? `<option selected>${esc(v)}</option>` : ''}</select></label>`;
   if (fd.type === 'blood') return `<label class="lx-field"><span>${label}</span><select data-k="blood_type"><option value="">غير معروفة</option>${BLOOD.map((b) => `<option ${b === v ? 'selected' : ''} dir="ltr">${b}</option>`).join('')}</select></label>`;
   if (fd.type === 'area') return `<label class="lx-field"${style}><span>${label}</span><textarea data-k="${fd.k}" placeholder="${esc(fd.ph ?? '')}">${esc(v ?? '')}</textarea></label>`;
@@ -655,6 +703,21 @@ $('#lx-view').addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   const sb = t.closest<HTMLButtonElement>('[data-sort]');
   if (sb) { const k = sb.dataset.sort!; sort = sort.by === k ? { by: k, dir: -sort.dir } : { by: k, dir: 1 }; return render(); }
+  const ab = t.closest<HTMLButtonElement>('[data-arrange]');
+  if (ab) { arranging = arranging === ab.dataset.arrange ? null : ab.dataset.arrange!; return render(); }
+  const mv = t.closest<HTMLButtonElement>('[data-up],[data-down]');
+  if (mv && arranging) {
+    const ids = members.filter((m) => m.status === 'active' && m.group_name === arranging).sort(bySeniority).map((m) => m.id);
+    const id = mv.dataset.up || mv.dataset.down!;
+    const i = ids.indexOf(id), k = mv.dataset.up ? i - 1 : i + 1;
+    if (i < 0 || k < 0 || k >= ids.length) return;
+    [ids[i], ids[k]] = [ids[k], ids[i]];
+    saveOrder(arranging, ids);
+    requestAnimationFrame(() => $<HTMLButtonElement>(`[data-${mv.dataset.up ? 'up' : 'down'}="${id}"]`)?.focus());
+    return;
+  }
+  const ld = t.closest<HTMLButtonElement>('[data-lead]');
+  if (ld) { setLeader(ld.dataset.lead!); return; }
   const sa = t.closest<HTMLInputElement>('input[data-selall]');
   if (sa) { const l = visible(); l.forEach((m) => (sa.checked ? selected.add(m.id) : selected.delete(m.id))); return render(); }
   const cb = t.closest<HTMLInputElement>('input[data-sel]');

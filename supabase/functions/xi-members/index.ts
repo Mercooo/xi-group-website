@@ -114,7 +114,7 @@ function clean(patch: Record<string, unknown>, allowed: Set<string>): { ok: true
   return { ok: true, v: out };
 }
 
-const MEMBER_COLS = "id,unit,group_name,rank,full_name,birth_date,national_id,blood_type,address,mobile,school,email,health_notes,joined_on,landline,father_name,father_job,father_mobile,mother_name,mother_job,mother_mobile,has_scarf,has_shirt,badges,progress,notes,status,parent_token,parent_updated_at,created_at,updated_at";
+const MEMBER_COLS = "id,unit,group_name,rank,seniority,full_name,birth_date,national_id,blood_type,address,mobile,school,email,health_notes,joined_on,landline,father_name,father_job,father_mobile,mother_name,mother_job,mother_mobile,has_scarf,has_shirt,badges,progress,notes,status,parent_token,parent_updated_at,created_at,updated_at";
 
 async function logEvent(member_id: string, actor: string, action: string, details: Record<string, unknown> = {}) {
   await db.from("xi_member_events").insert({ member_id, actor, action, details });
@@ -185,7 +185,7 @@ Deno.serve(async (req) => {
     case "list": {
       const unit = String(body.unit || "");
       if (!canUnit(unit)) return json({ error: "forbidden" }, 403);
-      const { data, error } = await db.from("xi_members").select(MEMBER_COLS).eq("unit", unit).order("group_name").order("full_name");
+      const { data, error } = await db.from("xi_members").select(MEMBER_COLS).eq("unit", unit).order("group_name").order("seniority", { nullsFirst: false }).order("created_at");
       if (error) return json({ error: "db" }, 500);
       return json({ members: data ?? [] });
     }
@@ -214,7 +214,9 @@ Deno.serve(async (req) => {
       const m = ms[0];
       const changed = Object.keys(c.v).filter((k) => m[k] !== c.v[k]);
       if (!changed.length) return json({ member: m });
-      const { data, error } = await db.from("xi_members").update({ ...c.v, updated_at: new Date().toISOString() }).eq("id", m.id).select(MEMBER_COLS).single();
+      // A member moved to another group joins it as its newest (last in seniority).
+      const extra = changed.includes("group_name") ? { seniority: null } : {};
+      const { data, error } = await db.from("xi_members").update({ ...c.v, ...extra, updated_at: new Date().toISOString() }).eq("id", m.id).select(MEMBER_COLS).single();
       if (error || !data) return json({ error: "db" }, 500);
       const details: Record<string, unknown> = { fields: changed };
       if (changed.includes("group_name")) details.group = { from: m.group_name, to: data.group_name };
@@ -252,7 +254,8 @@ Deno.serve(async (req) => {
       const c = clean(body.patch || {}, new Set(["group_name", "has_scarf", "has_shirt"]));
       if (!c.ok || !Object.keys(c.v).length) return json({ error: "invalid" }, 400);
       const ids = ms.map((m) => m.id);
-      const { data } = await db.from("xi_members").update({ ...c.v, updated_at: new Date().toISOString() }).in("id", ids).select(MEMBER_COLS);
+      const extra = c.v.group_name !== undefined ? { seniority: null } : {};
+      const { data } = await db.from("xi_members").update({ ...c.v, ...extra, updated_at: new Date().toISOString() }).in("id", ids).select(MEMBER_COLS);
       for (const m of ms) await logEvent(m.id, actor, "edited", { fields: Object.keys(c.v), ...(c.v.group_name !== undefined ? { group: { from: m.group_name, to: c.v.group_name } } : {}) });
       return json({ members: data ?? [] });
     }
@@ -345,6 +348,19 @@ Deno.serve(async (req) => {
         out.push(data); updated++;
       }
       return json({ members: out, added, updated });
+    }
+
+    case "order": {
+      // One group's members in seniority order, most senior first (the leaders' «ترتيب» on the board).
+      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+      const ms = await mine(ids);
+      if (!ms || new Set(ms.map((m) => `${m.unit}|${m.group_name}`)).size !== 1) return json({ error: "invalid", field: "ids" }, 400);
+      for (let i = 0; i < ids.length; i++) {
+        const { error } = await db.from("xi_members").update({ seniority: i + 1 }).eq("id", ids[i]);
+        if (error) return json({ error: "db" }, 500);
+      }
+      const { data } = await db.from("xi_members").select(MEMBER_COLS).in("id", ids);
+      return json({ members: data ?? [] });
     }
 
     case "reset_link": {

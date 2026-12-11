@@ -11,6 +11,7 @@ export type XMember = {
   address: string | null; mobile: string | null; school: string | null; email: string | null; health_notes: string | null; joined_on: string | null;
   landline: string | null; father_name: string | null; father_job: string | null; father_mobile: string | null; mother_name: string | null;
   mother_job: string | null; mother_mobile: string | null; has_scarf: boolean; has_shirt: boolean; badges: number;
+  seniority?: number | null; created_at?: string;
   progress: Record<string, { state: 'doing' | 'done'; date?: string }>; notes: string | null; status: string; parent_token: string; parent_updated_at: string | null;
 };
 
@@ -145,7 +146,9 @@ export async function downloadUnitXlsx(unit: XUnit, members: XMember[], opts: { 
   wb.creator = 'المجموعة الحادية عشر';
   wb.created = new Date();
   const order = (m: XMember) => { const i = unit.groups.findIndex((g) => g.name === m.group_name); return i < 0 ? 99 : i; };
-  const sorted = [...members].sort((a, b) => order(a) - order(b) || a.full_name.localeCompare(b.full_name, 'ar'));
+  // Same order as the leaders' screen: group, its leader, assistant, then seniority.
+  const pri = (m: XMember) => { const r = (m.rank ?? '').trim(); return !r ? 2 : /مساعد|نائب/.test(r) ? 1 : /قائد|عريف|رئيس/.test(r) ? 0 : 2; };
+  const sorted = [...members].sort((a, b) => order(a) - order(b) || pri(a) - pri(b) || (a.seniority ?? 1e6) - (b.seniority ?? 1e6) || (a.created_at ?? '').localeCompare(b.created_at ?? ''));
   const active = sorted.filter((m) => m.status !== 'archived');
   const archived = sorted.filter((m) => m.status === 'archived');
   const stamp = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
