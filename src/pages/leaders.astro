@@ -40,6 +40,7 @@ import Base from '../layouts/Base.astro';
           <button type="button" data-view="list" aria-pressed="true">قائمة</button>
           <button type="button" data-view="board" aria-pressed="false" id="lx-board-btn">المجموعات</button>
         </div>
+        <button class="btn btn--ghost lx-small" type="button" id="lx-msgs" title="رسائل واتساب لأولياء أمور الأعضاء المعروضين">رسائل أولياء الأمور</button>
         <button class="btn btn--ghost lx-small" type="button" id="lx-export" title="كل أعضاء الوحدة بنفس شكل ملف الإكسل">تصدير Excel</button>
         <button class="btn lx-small" type="button" id="lx-add">+ إضافة عضو</button>
       </div>
@@ -56,6 +57,7 @@ import Base from '../layouts/Base.astro';
         <button type="button" class="lx-chipbtn" data-bulk="scarf">استلم الفولار</button>
         <button type="button" class="lx-chipbtn" data-bulk="shirt">استلم القميص</button>
         <button type="button" class="lx-chipbtn" data-bulk="move" id="lx-bulk-move">نقل للوحدة التالية</button>
+        <button type="button" class="lx-chipbtn" data-bulk="msgs">رسائل أولياء الأمور</button>
         <button type="button" class="lx-chipbtn" data-bulk="export">تصدير المحددين</button>
         <button type="button" class="lx-chipbtn lx-chipbtn--muted" data-bulk="archive">أرشفة</button>
         <button type="button" class="lx-link" data-bulk="clear">إلغاء التحديد</button>
@@ -244,6 +246,19 @@ import Base from '../layouts/Base.astro';
 
     /* small dialogs + toast */
     .lx-modal { width: min(100% - 24px, 440px); padding: 0; border: 0; border-radius: var(--r-lg); background: var(--surface); color: var(--text); box-shadow: 0 30px 80px rgb(0 0 0 / 0.3); }
+    .lx-modal--wide { width: min(100% - 24px, 720px); max-height: min(88svh, 900px); }
+    .lx-msgs header { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 18px 20px 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
+    .lx-msgs header p { margin: 4px 0 0; color: var(--muted); font-size: 0.875rem; }
+    .lx-msgs__note { margin: 12px 20px 4px; padding: 10px 12px; border-radius: 12px; background: #fff8e1; color: #6b4e00; font-size: 0.85rem; }
+    .lx-msgs ul { list-style: none; margin: 0; padding: 8px 12px 16px; display: grid; gap: 6px; }
+    .lx-msgs li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border-radius: 12px; background: var(--paper, #f7f4ec); }
+    .lx-msgs li.is-sent { background: #eef7ef; }
+    .lx-msgs__who { display: grid; gap: 2px; min-width: 0; }
+    .lx-msgs__who span { color: var(--muted); font-size: 0.8125rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .lx-msgs__who b { color: #2f8a3a; }
+    .lx-msgs__btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    .lx-msgprev { margin: 4px 0; padding: 12px 14px; border-radius: 12px 12px 4px 12px; background: #dcf8c6; color: #1d2b31; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; line-height: 1.6; }
+    .lx-sent { color: #2f8a3a; font-weight: 700; align-self: center; }
     .lx-modal::backdrop { background: rgb(12 44 58 / 0.5); }
     .lx-modal form { display: grid; gap: 14px; padding: 20px; }
     .lx-modal h3 { font-size: 1.15rem; }

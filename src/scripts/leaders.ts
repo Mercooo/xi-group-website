@@ -105,10 +105,14 @@ const bestPhone = (m: Member) => m.mobile || m.father_mobile || m.mother_mobile 
 let toastTimer = 0;
 function toast(msg: string) {
   const t = $('#lx-toast'); t.textContent = msg; t.hidden = false;
+  // An open dialog sits in the top layer, so the toast has to live inside it to be seen.
+  const host = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop() ?? $('#lx');
+  if (t.parentElement !== host) host.append(t);
   clearTimeout(toastTimer); toastTimer = window.setTimeout(() => (t.hidden = true), 3200);
 }
 function modal(html: string, onSubmit: (fd: FormData) => Promise<void> | void) {
   const d = $<HTMLDialogElement>('#lx-modal');
+  d.classList.remove('lx-modal--wide');
   d.innerHTML = `<form method="dialog">${html}<div class="btn-wrap"><button class="btn lx-small" value="ok">تأكيد</button><button class="btn btn--ghost lx-small" value="cancel" formnovalidate>إلغاء</button></div></form>`;
   const form = $<HTMLFormElement>('form', d);
   form.addEventListener('submit', async (e) => {
@@ -351,6 +355,74 @@ function fieldHtml(m: Partial<Member>, fd: { k: string; type?: string; wide?: bo
 
 function familyLink(m: Member) { return `${location.origin}/family?t=${m.parent_token}`; }
 
+// ---------- WhatsApp messages to parents ----------
+const SENT_KEY = 'xi-parent-msg-sent';
+function sentMap(): Record<string, string> { try { return JSON.parse(localStorage.getItem(SENT_KEY) || '{}'); } catch { return {}; } }
+function markSent(id: string) { try { const m = sentMap(); m[id] = new Date().toISOString(); localStorage.setItem(SENT_KEY, JSON.stringify(m)); } catch { /* private mode */ } }
+const MSG_LABEL: Record<string, string> = { phone: 'أرقام موبايل الأب والأم' };
+function parentMessage(m: Member) {
+  const first = m.full_name.split(' ')[0];
+  const missing = KEY_FIELDS.filter((k) => !k.has(m)).map((k) => MSG_LABEL[k.key] ?? k.label);
+  return [
+    'أهلاً بحضرتك 🌟',
+    `ده الرابط الخاص بملف ${m.full_name} في ${unit.name_ar} – المجموعة الحادية عشر.`,
+    missing.length
+      ? `محتاجين من حضرتك تكمّل البيانات الناقصة: ${missing.join('، ')}، وأي ملاحظات صحية لازم القادة يعرفوها.`
+      : 'من فضلك راجع بياناته وعدّل أي حاجة اتغيّرت.',
+    'الاستمارة بتاخد دقيقتين من الموبايل:',
+    '',
+    familyLink(m),
+    '',
+    `الرابط ده خاص بـ${first} بس، فمن فضلك ماتبعتوش لحد تاني.`,
+    'شكراً لحضرتك ⚜️',
+  ].join('\n');
+}
+const parentPhones = (m: Member) => ([['الأب', m.father_mobile], ['الأم', m.mother_mobile], ['العضو', m.mobile]] as [string, string | null][]).filter(([, p]) => p && /^01\d{9}$/.test(p)) as [string, string][];
+const waUrl = (m: Member, phone?: string) => `https://wa.me/${phone ? '2' + phone : ''}?text=${encodeURIComponent(parentMessage(m))}`;
+const sentText = (id: string) => { const at = sentMap()[id]; return at ? `أُرسلت ${new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(at))}` : ''; };
+function waButtons(m: Member, cls = 'btn lx-small') {
+  const ph = parentPhones(m);
+  return ph.length
+    ? ph.map(([who, p]) => `<a class="${cls}" href="${waUrl(m, p)}" target="_blank" rel="noopener" data-msent="${m.id}">واتساب ${who}</a>`).join('')
+    : `<a class="${cls}" href="${waUrl(m)}" target="_blank" rel="noopener" data-msent="${m.id}" title="لا يوجد رقم محفوظ: اختر جهة الاتصال في واتساب">إرسال واتساب</a>`;
+}
+async function copyText(t: string) { try { await navigator.clipboard.writeText(t); return true; } catch { prompt('انسخ النص:', t); return false; } }
+
+function openMessages(list: Member[]) {
+  const d = $<HTMLDialogElement>('#lx-modal');
+  const items = list.filter((m) => m.status === 'active');
+  if (!items.length) return toast('لا يوجد أعضاء في هذه القائمة.');
+  d.classList.add('lx-modal--wide');
+  const draw = () => {
+    const sent = sentMap();
+    const done = items.filter((m) => sent[m.id]).length;
+    d.innerHTML = `<div class="lx-msgs">
+      <header><div><h3>رسائل أولياء الأمور</h3><p>${items.length} عضو · أُرسل ${done} من هذا الجهاز</p></div><button class="lx-x" type="button" data-mclose aria-label="إغلاق">×</button></header>
+      <p class="lx-msgs__note">كل رابط خاص بعضو واحد: أرسله لولي أمره في رسالة خاصة، وليس في جروب. لو مفيش رقم محفوظ، واتساب هيطلب منك تختار جهة الاتصال.</p>
+      <ul>${items.map((m) => {
+        const miss = KEY_FIELDS.filter((k) => !k.has(m)).length;
+        return `<li class="${sent[m.id] ? 'is-sent' : ''}"><div class="lx-msgs__who"><strong>${esc(m.full_name)}</strong><span><span class="lx-dot" style="--c:${groupColor(m.group_name)}"></span>${esc(m.group_name ?? 'بدون مجموعة')} · ${miss ? `ناقص ${miss}` : 'البيانات كاملة'}${sent[m.id] ? ` · <b>✓ ${sentText(m.id)}</b>` : ''}</span></div>
+          <div class="lx-msgs__btns">${waButtons(m, 'btn lx-small')}<button class="btn btn--ghost lx-small" type="button" data-mcopy="${m.id}">نسخ الرسالة</button></div></li>`;
+      }).join('')}</ul></div>`;
+  };
+  draw();
+  (d as any)._redraw = draw;
+  (d as any)._items = items;
+  if (!d.open) d.showModal();
+}
+$('#lx-modal').addEventListener('click', async (e) => {
+  const d = e.currentTarget as HTMLDialogElement & { _redraw?: () => void; _items?: Member[] };
+  const t = e.target as HTMLElement;
+  if (t === d && d.classList.contains('lx-modal--wide')) return d.close();
+  if (t.closest('[data-mclose]')) return d.close();
+  const a = t.closest<HTMLAnchorElement>('a[data-msent]');
+  if (a) { markSent(a.dataset.msent!); setTimeout(() => { d._redraw?.(); if (current && $<HTMLDialogElement>('#lx-drawer').open && current.id === a.dataset.msent) refreshSent(); }, 300); return; }
+  const c = t.closest<HTMLButtonElement>('[data-mcopy]');
+  if (c) { const m = d._items?.find((x) => x.id === c.dataset.mcopy); if (m && (await copyText(parentMessage(m)))) { markSent(m.id); toast('تم نسخ الرسالة. الصقها في واتساب لولي الأمر.'); d._redraw?.(); } }
+});
+$<HTMLDialogElement>('#lx-modal').addEventListener('close', () => $('#lx-modal').classList.remove('lx-modal--wide'));
+function refreshSent() { const el = document.querySelector('#lx-drawer [data-senttxt]'); if (el && current) el.textContent = sentText(current.id); }
+
 async function openMember(id: string | null) {
   dirty = {};
   const d = $<HTMLDialogElement>('#lx-drawer');
@@ -382,9 +454,6 @@ function drawMember(events: Event[]) {
     return `<div class="lx-stage"><span class="lx-step is-${st}">${st === 'done' ? '✓' : unit.stages.indexOf(s) + 1}</span><p>${esc(s.ar)}<small>${st === 'done' ? `تم${p?.date ? ` في ${fmtDate(p.date)}` : ''}` : st === 'doing' ? 'جاري التحضير' : 'لم يبدأ بعد'}</small></p>
       <span class="lx-stage-set" role="group" aria-label="${esc(s.ar)}">${(['none', 'doing', 'done'] as const).map((x) => `<button type="button" data-stage="${s.key}" data-s="${x}" aria-pressed="${st === x}">${x === 'none' ? 'لم يبدأ' : x === 'doing' ? 'جاري' : 'تم'}</button>`).join('')}</span></div>`;
   }).join('');
-  const phones = [['ولي الأمر (الأب)', m.father_mobile], ['ولي الأمر (الأم)', m.mother_mobile], ['رقم العضو', m.mobile]].filter(([, p]) => p) as [string, string][];
-  const waText = encodeURIComponent(`أهلاً، هذا رابط ملف ${m.full_name} في المجموعة الحادية عشر. من فضلك أكمل البيانات الناقصة (أرقام التواصل، العنوان، الرقم القومي، فصيلة الدم، الحالة الصحية):\n${familyLink(m)}`);
-  const wa = (p: string) => `https://wa.me/2${p.replace(/^0/, '0')}?text=${waText}`;
   const missing = KEY_FIELDS.filter((k) => !k.has(m)).map((k) => k.label);
   d.innerHTML = `
     <div class="lx-d-head">
@@ -397,8 +466,9 @@ function drawMember(events: Event[]) {
       ${SECTIONS.map((s) => `<section class="lx-box"><h3>${s.title}</h3><div class="lx-grid2">${s.fields.map((fd) => fieldHtml(m, fd)).join('')}</div></section>`).join('')}
       <section class="lx-box"><h3>رابط ولي الأمر<small>${m.parent_updated_at ? `آخر تحديث منه ${fmtDate(m.parent_updated_at.slice(0, 10))}` : 'لم يُستخدم بعد'}</small></h3>
         <p style="margin:0;color:var(--muted)">${missing.length ? `ناقص: ${missing.join('، ')}. أرسل الرابط لولي الأمر ليكمّلها بنفسه.` : 'البيانات الأساسية كاملة. الرابط يتيح لولي الأمر تحديثها عند الحاجة.'}</p>
-        <div class="lx-linkbox"><span style="flex:1">${esc(familyLink(m))}</span></div>
-        <div class="btn-wrap"><button class="btn btn--ghost lx-small" type="button" data-copylink>نسخ الرابط</button>${phones.map(([l, p]) => `<a class="btn lx-small" href="${wa(p)}" target="_blank" rel="noopener">واتساب ${esc(l)}</a>`).join('')}<button class="lx-link" type="button" data-resetlink>إلغاء الرابط وإنشاء رابط جديد</button></div>
+        ${m.status === 'active' ? `<div class="lx-msgprev" dir="rtl">${esc(parentMessage(m))}</div>
+        <div class="btn-wrap">${waButtons(m)}<button class="btn btn--ghost lx-small" type="button" data-copymsg>نسخ الرسالة</button><button class="btn btn--ghost lx-small" type="button" data-copylink>نسخ الرابط فقط</button><small class="lx-sent" data-senttxt>${sentText(m.id)}</small></div>
+        <button class="lx-link" type="button" data-resetlink>إلغاء الرابط وإنشاء رابط جديد</button>` : ''}
       </section>
       <section class="lx-box"><h3>السجل<small>كل تغيير ومن قام به</small></h3><ul class="lx-timeline">${events.map(eventHtml).join('') || '<li>لا يوجد سجل بعد.</li>'}</ul></section>
       <section class="lx-box lx-danger"><p>${m.status === 'archived' ? 'هذا العضو في الأرشيف ولا يظهر في القوائم.' : 'ترك المجموعة؟ الأرشفة تخفيه من القوائم وتحتفظ ببياناته وسجله.'}</p><button class="btn btn--ghost lx-small" type="button" data-archive>${m.status === 'archived' ? 'إرجاع من الأرشيف' : 'أرشفة'}</button></section>
@@ -474,6 +544,7 @@ let qTimer = 0;
 $<HTMLInputElement>('#lx-q').addEventListener('input', (e) => { clearTimeout(qTimer); qTimer = window.setTimeout(() => { f.q = (e.target as HTMLInputElement).value; renderActive(); renderView(); }, 120); });
 $$<HTMLButtonElement>('.lx-seg button').forEach((b) => b.addEventListener('click', () => { view = b.dataset.view as 'list' | 'board'; renderView(); }));
 $('#lx-add').addEventListener('click', () => openMember(null));
+$('#lx-msgs').addEventListener('click', () => openMessages(visible()));
 $('#lx-export').addEventListener('click', () => exportXlsx(members));
 
 $('#lx-kpis').addEventListener('click', (e) => {
@@ -527,6 +598,7 @@ $('#lx-bulk').addEventListener('click', (e) => {
   const done = (j: any, msg: string) => { upsert(j.members); toast(msg); };
   switch (b.dataset.bulk) {
     case 'clear': selected.clear(); render(); break;
+    case 'msgs': openMessages(members.filter((m) => selected.has(m.id))); break;
     case 'export': exportXlsx(members.filter((m) => selected.has(m.id)), `${n} محدد`); break;
     case 'stage':
       if (!unit.stages.length) return toast('لا توجد مراحل لهذه الوحدة.');
@@ -599,6 +671,9 @@ drawer.addEventListener('click', async (e) => {
       async () => { const j = await api('move', { id: m.id }); upsert(j.members); drawer.close(); toast(`تم نقله إلى ${nextUnitName()}.`); });
     return;
   }
+  const wl = t.closest<HTMLAnchorElement>('a[data-msent]');
+  if (wl) { markSent(current.id); setTimeout(refreshSent, 300); return; }
+  if (t.closest('[data-copymsg]')) { if (await copyText(parentMessage(current))) { markSent(current.id); refreshSent(); toast('تم نسخ الرسالة. الصقها في واتساب لولي الأمر.'); } return; }
   if (t.closest('[data-copylink]')) { try { await navigator.clipboard.writeText(familyLink(current)); toast('تم نسخ الرابط.'); } catch { prompt('انسخ الرابط:', familyLink(current)); } return; }
   if (t.closest('[data-resetlink]')) {
     const m = current;
