@@ -11,5 +11,5 @@ export default defineConfig({
   trailingSlash: 'never',
   // Pages stay static; only /api/chat runs as a Vercel Function (see src/pages/api/chat.ts).
   adapter: vercel(),
-  integrations: [sitemap({ filter: (page) => !page.includes('/api/') })],
+  integrations: [sitemap({ filter: (page) => !/\/(api|leaders|family)(\/|$)/.test(new URL(page).pathname) })],
 });

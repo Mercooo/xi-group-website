@@ -1,0 +1,197 @@
+---
+// The parents' form: a private link per member (/family?t=…) where a parent fills in the details the
+// leaders are missing. It only shows and saves contact, family and health fields; nothing else.
+import Base from '../layouts/Base.astro';
+---
+<Base title="بيانات العضو" description="استمارة بيانات العضو لولي الأمر." noindex>
+  <main class="fm" id="fm" data-state="loading">
+    <div class="fm-wrap">
+      <header class="fm-head">
+        <img src="/images/4ecdecca711666ef.webp" alt="" width="56" height="56" />
+        <div>
+          <p class="fm-kicker">المجموعة الحادية عشر</p>
+          <h1 id="fm-title">بيانات العضو</h1>
+        </div>
+      </header>
+
+      <p class="fm-msg" id="fm-loading">جاري تحميل البيانات…</p>
+      <div class="fm-msg fm-msg--bad" id="fm-bad" hidden>
+        <strong>هذا الرابط لا يعمل</strong>
+        <span>قد يكون ناقصاً أو تم إلغاؤه. اطلب من قائد الوحدة رابطاً جديداً.</span>
+      </div>
+
+      <form class="fm-form" id="fm-form" hidden novalidate>
+        <p class="fm-intro" id="fm-intro"></p>
+        <div class="fm-progress" aria-hidden="true"><i id="fm-bar"></i></div>
+        <p class="fm-progress-txt" id="fm-progress-txt"></p>
+
+        <fieldset class="fm-box">
+          <legend>بيانات <span data-name></span></legend>
+          <label class="fm-field"><span>تاريخ الميلاد</span><input type="date" name="birth_date" /></label>
+          <label class="fm-field"><span>الرقم القومي</span><input name="national_id" inputmode="numeric" dir="ltr" maxlength="14" placeholder="14 رقم" autocomplete="off" /><small>من شهادة الميلاد</small></label>
+          <label class="fm-field"><span>فصيلة الدم</span><select name="blood_type"><option value="">لا أعرف</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
+          <label class="fm-field"><span>المدرسة</span><input name="school" autocomplete="off" /></label>
+        </fieldset>
+
+        <fieldset class="fm-box">
+          <legend>الأب</legend>
+          <label class="fm-field"><span>الاسم</span><input name="father_name" autocomplete="off" /></label>
+          <label class="fm-field"><span>رقم المحمول</span><input name="father_mobile" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" /></label>
+          <label class="fm-field"><span>الوظيفة</span><input name="father_job" autocomplete="off" /></label>
+        </fieldset>
+
+        <fieldset class="fm-box">
+          <legend>الأم</legend>
+          <label class="fm-field"><span>الاسم</span><input name="mother_name" autocomplete="off" /></label>
+          <label class="fm-field"><span>رقم المحمول</span><input name="mother_mobile" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" /></label>
+          <label class="fm-field"><span>الوظيفة</span><input name="mother_job" autocomplete="off" /></label>
+        </fieldset>
+
+        <fieldset class="fm-box">
+          <legend>التواصل والعنوان</legend>
+          <label class="fm-field"><span>محمول العضو (إن وجد)</span><input name="mobile" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" /></label>
+          <label class="fm-field"><span>الرقم الأرضي</span><input name="landline" type="tel" inputmode="tel" dir="ltr" /></label>
+          <label class="fm-field"><span>البريد الإلكتروني</span><input name="email" type="email" inputmode="email" dir="ltr" /></label>
+          <label class="fm-field fm-wide"><span>العنوان</span><textarea name="address" rows="2"></textarea></label>
+        </fieldset>
+
+        <fieldset class="fm-box">
+          <legend>الحالة الصحية</legend>
+          <label class="fm-field fm-wide"><span>حساسية، أمراض مزمنة، أدوية يأخذها بانتظام</span><textarea name="health_notes" rows="3" placeholder="اتركه فارغاً إن لم يوجد"></textarea><small>تساعد القادة على رعايته في الرحلات والمعسكرات.</small></label>
+        </fieldset>
+
+        <p class="fm-error" id="fm-error" role="alert" hidden></p>
+        <div class="fm-actions">
+          <button class="btn" type="submit" id="fm-save">حفظ البيانات</button>
+          <p>يراها قادة الوحدة فقط، ويمكنك فتح نفس الرابط لتعديلها في أي وقت.</p>
+        </div>
+      </form>
+
+      <div class="fm-done" id="fm-done" hidden>
+        <span class="fm-done__ico" aria-hidden="true">✓</span>
+        <h2>شكراً لك</h2>
+        <p id="fm-done-txt">وصلت البيانات للقادة.</p>
+        <button class="btn btn--ghost" type="button" id="fm-again">مراجعة البيانات</button>
+      </div>
+    </div>
+  </main>
+
+  <style is:global>
+    .fm [hidden] { display: none !important; }
+    .xc-launch { display: none !important; }
+    .fm { min-height: 80svh; padding: 28px 16px 64px; background: linear-gradient(180deg, color-mix(in srgb, var(--unit, #f2c230) 18%, var(--paper, #f7f4ec)), var(--paper, #f7f4ec) 320px); }
+    .fm-wrap { max-width: 640px; margin-inline: auto; display: grid; gap: 18px; }
+    .fm-head { display: flex; align-items: center; gap: 14px; }
+    .fm-head img { border-radius: 50%; background: #fff; box-shadow: var(--shadow); }
+    .fm-kicker { margin: 0; color: var(--muted); font-weight: 700; font-size: 0.875rem; }
+    .fm-head h1 { margin: 0; font-size: clamp(1.4rem, 5vw, 1.9rem); line-height: 1.25; }
+    .fm-msg { margin: 0; padding: 18px; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+    .fm-msg--bad { display: grid; gap: 6px; border-inline-start: 4px solid #c8322f; }
+    .fm-intro { margin: 0; font-size: 1.05rem; }
+    .fm-progress { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+    .fm-progress i { display: block; height: 100%; width: 0; background: var(--ink); border-radius: inherit; transition: width 0.3s; }
+    .fm-progress-txt { margin: -10px 0 0; color: var(--muted); font-size: 0.875rem; font-weight: 600; }
+    .fm-form { display: grid; gap: 16px; }
+    .fm-box { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; margin: 0; padding: 16px; border: 0; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--line); min-width: 0; }
+    .fm-box legend { float: right; width: 100%; margin-bottom: 4px; font-family: var(--display); font-weight: 800; font-size: 1.1rem; }
+    .fm-field { display: grid; gap: 6px; min-width: 0; }
+    .fm-field > span { font-weight: 700; font-size: 0.9rem; }
+    .fm-field small { color: var(--muted); font-size: 0.8rem; }
+    .fm-field input, .fm-field select, .fm-field textarea { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--text); font: inherit; font-size: 16px; }
+    .fm-field textarea { resize: vertical; }
+    .fm-field input[dir='ltr'] { text-align: right; }
+    .fm-field input:focus-visible, .fm-field select:focus-visible, .fm-field textarea:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+    .fm-field.is-bad input, .fm-field.is-bad textarea { border-color: #c8322f; box-shadow: 0 0 0 3px rgb(200 50 47 / 0.15); }
+    .fm-field.is-filled > span::after { content: ' ✓'; color: #2f8a3a; }
+    .fm-wide { grid-column: 1 / -1; }
+    .fm-error { margin: 0; padding: 12px 14px; border-radius: 12px; background: #fdecea; color: #8a1f1c; font-weight: 700; }
+    .fm-actions { position: sticky; bottom: 0; display: grid; gap: 6px; padding: 14px 16px; margin-inline: -16px; background: color-mix(in srgb, var(--paper, #f7f4ec) 92%, transparent); backdrop-filter: blur(6px); }
+    .fm-actions .btn { width: 100%; justify-content: center; min-height: 50px; font-size: 1.05rem; }
+    .fm-actions p { margin: 0; color: var(--muted); font-size: 0.85rem; text-align: center; }
+    .fm-done { display: grid; justify-items: center; gap: 10px; padding: 32px 20px; text-align: center; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+    .fm-done__ico { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #2f8a3a; color: #fff; font-size: 2rem; font-weight: 800; }
+    .fm-done h2, .fm-done p { margin: 0; }
+    @media (max-width: 520px) { .fm-box { grid-template-columns: 1fr; } }
+  </style>
+
+  <script>
+    const API = 'https://ckuiiqfdlvtcfleglqce.supabase.co/functions/v1/xi-members';
+    const LABEL: Record<string, string> = {
+      birth_date: 'تاريخ الميلاد', national_id: 'الرقم القومي (14 رقم)', blood_type: 'فصيلة الدم', school: 'المدرسة',
+      mobile: 'محمول العضو', landline: 'الرقم الأرضي', email: 'البريد الإلكتروني', address: 'العنوان',
+      father_name: 'اسم الأب', father_job: 'وظيفة الأب', father_mobile: 'محمول الأب (11 رقم يبدأ بـ 01)',
+      mother_name: 'اسم الأم', mother_job: 'وظيفة الأم', mother_mobile: 'محمول الأم (11 رقم يبدأ بـ 01)', health_notes: 'الحالة الصحية',
+    };
+    const TRACK = ['birth_date', 'national_id', 'blood_type', 'father_name', 'father_mobile', 'mother_name', 'mother_mobile', 'address'];
+    const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+    const form = $<HTMLFormElement>('#fm-form');
+    const token = new URLSearchParams(location.search).get('t') ?? '';
+    let initial: Record<string, string> = {};
+
+    async function call(action: string, extra: Record<string, unknown> = {}) {
+      const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, token, ...extra }) });
+      return { status: r.status, body: await r.json().catch(() => ({})) };
+    }
+    function show(state: 'form' | 'bad' | 'done') {
+      $('#fm-loading').hidden = true;
+      form.hidden = state !== 'form'; $('#fm-bad').hidden = state !== 'bad'; $('#fm-done').hidden = state !== 'done';
+    }
+    function values() {
+      const out: Record<string, string> = {};
+      for (const el of form.querySelectorAll<HTMLInputElement>('[name]')) out[el.name] = el.value.trim();
+      return out;
+    }
+    function progress() {
+      const v = values();
+      const n = TRACK.filter((k) => v[k]).length;
+      $('#fm-bar').style.width = `${(n / TRACK.length) * 100}%`;
+      $('#fm-progress-txt').textContent = n === TRACK.length ? 'البيانات الأساسية كاملة.' : `اكتمل ${n} من ${TRACK.length} من البيانات الأساسية`;
+      for (const el of form.querySelectorAll<HTMLInputElement>('[name]')) el.closest('.fm-field')?.classList.toggle('is-filled', !!el.value.trim());
+    }
+
+    (async () => {
+      if (!/^[a-f0-9]{32}$/.test(token)) return show('bad');
+      const { status, body } = await call('parent_get').catch(() => ({ status: 0, body: {} as any }));
+      if (status !== 200) {
+        if (status === 429) $('#fm-bad').innerHTML = '<strong>محاولات كثيرة</strong><span>انتظر 10 دقائق ثم افتح الرابط مرة أخرى.</span>';
+        else if (status === 0) $('#fm-bad').innerHTML = '<strong>لا يوجد اتصال</strong><span>تأكد من الإنترنت ثم افتح الرابط مرة أخرى.</span>';
+        return show('bad');
+      }
+      const first = String(body.name).split(' ')[0];
+      $('#fm-title').textContent = `بيانات ${body.name}`;
+      document.querySelectorAll('[data-name]').forEach((e) => (e.textContent = first));
+      $('#fm-intro').textContent = `أهلاً بك. هذه استمارة ${first} في ${body.unit}${body.group ? ` (${body.group})` : ''}. أكمل ما ينقص أو صحّح ما تغيّر، ثم اضغط «حفظ البيانات».`;
+      for (const [k, v] of Object.entries(body.values ?? {})) {
+        const el = form.querySelector<HTMLInputElement>(`[name="${k}"]`);
+        if (el && v != null) el.value = String(v);
+      }
+      initial = values();
+      progress();
+      show('form');
+    })();
+
+    form.addEventListener('input', (e) => { (e.target as HTMLElement).closest('.fm-field')?.classList.remove('is-bad'); progress(); });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = values();
+      const patch = Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== (initial[k] ?? '')));
+      const err = $('#fm-error'); err.hidden = true;
+      if (!Object.keys(patch).length) { $('#fm-done-txt').textContent = 'لا توجد تغييرات جديدة. البيانات محفوظة كما هي.'; return show('done'); }
+      const btn = $<HTMLButtonElement>('#fm-save'); btn.disabled = true; btn.textContent = 'جاري الحفظ…';
+      try {
+        const { status, body } = await call('parent_save', { patch });
+        if (status === 200) {
+          initial = v;
+          $('#fm-done-txt').textContent = 'وصلت البيانات لقادة الوحدة. يمكنك فتح نفس الرابط لتعديلها في أي وقت.';
+          show('done'); scrollTo({ top: 0 });
+        } else if (status === 400 && body.field) {
+          const el = form.querySelector<HTMLInputElement>(`[name="${body.field}"]`);
+          el?.closest('.fm-field')?.classList.add('is-bad'); el?.focus();
+          err.textContent = `من فضلك راجع: ${LABEL[body.field] ?? body.field}`; err.hidden = false;
+        } else { err.textContent = 'لم يتم الحفظ. حاول مرة أخرى بعد قليل.'; err.hidden = false; }
+      } catch { err.textContent = 'لا يوجد اتصال بالإنترنت. حاول مرة أخرى.'; err.hidden = false; }
+      finally { btn.disabled = false; btn.textContent = 'حفظ البيانات'; }
+    });
+    $('#fm-again').addEventListener('click', () => { show('form'); scrollTo({ top: 0 }); });
+  </script>
+</Base>
